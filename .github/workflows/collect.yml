@@ -1,6 +1,6 @@
 name: collect-citydata
 
-# 15분마다 오늘의 직관 수집 API를 호출한다.
+# 약 15분마다 오늘의 직관 수집 API를 호출한다.
 # GitHub 저장소 Settings > Secrets and variables > Actions 에
 #   APP_URL     (예: https://oneul-jikgwan.vercel.app)
 #   CRON_SECRET (Vercel 환경변수와 같은 값)
@@ -8,7 +8,8 @@ name: collect-citydata
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # 정각/15분 단위는 GitHub 예약이 몰려 건너뛰기 쉬워서 7,22,37,52분에 실행
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch: {}
 
 jobs:

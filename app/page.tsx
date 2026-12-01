@@ -1,115 +1,168 @@
-// 임시 메인: 수집이 잘 되는지 확인하는 상태판
-// (다음 단계에서 지도 + 경기장 카드 메인으로 교체)
+// 메인: 오늘의 직관 - 지도 + 경기장 카드
 
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { db } from "@/lib/db";
+import StadiumMap from "@/components/StadiumMap";
+import { getCollectStats, getLatestSummary } from "@/lib/data";
+import { CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
+import { buildView, SPORT_EMOJI, type StadiumView } from "@/lib/view";
 
-const LVL_COLOR: Record<string, string> = {
-  여유: "bg-emerald-100 text-emerald-800",
-  보통: "bg-yellow-100 text-yellow-800",
-  "약간 붐빔": "bg-orange-100 text-orange-800",
-  붐빔: "bg-red-100 text-red-800",
-};
-
-function fmtTime(d: Date | string | null) {
-  if (!d) return "-";
-  return new Date(d).toLocaleString("ko-KR", {
+function kstNow() {
+  return new Date().toLocaleString("ko-KR", {
     timeZone: "Asia/Seoul",
-    month: "numeric",
+    month: "long",
     day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    weekday: "short",
   });
 }
 
-async function StatusBoard() {
-  await connection();
+function StadiumCard({ v }: { v: StadiumView }) {
+  const s = v.stadium;
+  const g = GRADE_STYLE[v.cond.grade];
+  return (
+    <Link
+      href={`/stadium/${s.id}`}
+      className="group block rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-gray-500">
+            {SPORT_EMOJI[s.sport]} {s.sport} · {s.indoor ? "실내" : "야외"}
+          </p>
+          <h3 className="mt-0.5 text-lg font-bold group-hover:underline">{s.name}</h3>
+          <p className="text-xs text-gray-500">{s.teams.join(" · ")}</p>
+        </div>
+        {v.hasData && (
+          <div className={`shrink-0 rounded-xl px-3 py-2 text-center text-white ${g.bg}`}>
+            <p className="text-2xl font-extrabold leading-none">{v.cond.score}</p>
+            <p className="mt-1 text-xs font-semibold">
+              {g.emoji} {v.cond.grade}
+            </p>
+          </div>
+        )}
+      </div>
 
-  let rows: {
-    area: string;
-    collected_at: Date;
-    congest_lvl: string | null;
-    ppltn_min: number | null;
-    ppltn_max: number | null;
-    temp: number | null;
-    pm10: number | null;
-    pm25: number | null;
-    cnt: number;
-  }[] = [];
+      {v.hasData ? (
+        <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+          <div className="rounded-lg bg-gray-50 p-2">
+            <dt className="text-xs text-gray-500">혼잡도</dt>
+            <dd className="mt-1">
+              <span className={`rounded px-1.5 py-0.5 text-xs font-bold ${CONGEST_STYLE[v.congest ?? ""] ?? ""}`}>
+                {v.congest ?? "-"}
+              </span>
+            </dd>
+          </div>
+          <div className="rounded-lg bg-gray-50 p-2">
+            <dt className="text-xs text-gray-500">체감온도</dt>
+            <dd className="mt-1 font-semibold">{v.feel ?? "-"}℃</dd>
+          </div>
+          <div className="rounded-lg bg-gray-50 p-2">
+            <dt className="text-xs text-gray-500">미세 / 초미세</dt>
+            <dd className="mt-1 text-xs font-semibold">
+              {v.pm10 === null && v.pm25 === null ? "측정 중" : `${pm10Level(v.pm10) ?? "-"} / ${pm25Level(v.pm25) ?? "-"}`}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="mt-4 text-sm text-gray-400">데이터 수집 대기 중</p>
+      )}
+
+      {v.rain && (
+        <p className="mt-3 text-xs text-gray-600">
+          ☂️ 저녁({v.rain.from}~{v.rain.to}시) 우천 위험 <b>{v.rain.level}</b> · 최대 강수확률 {v.rain.max}%
+        </p>
+      )}
+    </Link>
+  );
+}
+
+async function Overview() {
+  await connection();
+  let views: StadiumView[];
+  let total = 0;
   try {
-    const sql = db();
-    rows = await sql`
-      SELECT s.area, s.collected_at, s.congest_lvl, s.ppltn_min, s.ppltn_max,
-             s.temp, s.pm10, s.pm25, c.cnt::int AS cnt
-      FROM (
-        SELECT DISTINCT ON (area) *
-        FROM snapshots ORDER BY area, collected_at DESC
-      ) s
-      JOIN (SELECT area, count(*) AS cnt FROM snapshots GROUP BY area) c USING (area)`;
+    const latest = await getLatestSummary(Array.from(new Set(STADIUMS.map((s) => s.area))));
+    views = STADIUMS.map((s) => {
+      const l = latest.get(s.area);
+      return buildView(s, l?.p ?? null, l?.w ?? null);
+    });
+    total = (await getCollectStats()).reduce((a, r) => a + r.cnt, 0);
   } catch {
-    return (
-      <p className="rounded-lg bg-gray-100 p-4 text-gray-600">
-        아직 수집된 데이터가 없어요. 수집이 시작되면 여기에 표시돼요.
-      </p>
-    );
+    views = STADIUMS.map((s) => buildView(s, null, null));
   }
-  const byArea = new Map(rows.map((r) => [r.area, r]));
+  const sorted = [...views].sort((a, b) => b.cond.score - a.cond.score);
+  const best = sorted.find((v) => v.hasData);
+
+  const pins = views.map((v) => ({
+    id: v.stadium.id,
+    name: v.stadium.name.replace("종합운동장", "").replace("스카이돔", "돔"),
+    lat: v.stadium.lat,
+    lng: v.stadium.lng,
+    color: v.hasData ? GRADE_STYLE[v.cond.grade].pin : "#9ca3af",
+    label: v.hasData ? `${v.cond.score}` : "-",
+    // 잠실야구장과 잠실학생체육관이 붙어 있어 라벨 방향을 나눈다
+    tooltip: (v.stadium.id === "jamsil-baseball" ? "bottom" : "top") as "bottom" | "top",
+  }));
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {STADIUMS.map((s) => {
-        const r = byArea.get(s.area);
-        return (
-          <div key={s.id} className="rounded-xl border border-gray-200 p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{s.name}</h2>
-              <span className="text-sm text-gray-500">
-                {s.sport} · {s.indoor ? "실내" : "야외"}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-gray-500">{s.teams.join(", ")}</p>
-            {r ? (
-              <div className="mt-4 space-y-1 text-sm">
-                <p>
-                  혼잡도{" "}
-                  <span
-                    className={`rounded px-2 py-0.5 font-semibold ${LVL_COLOR[r.congest_lvl ?? ""] ?? "bg-gray-100"}`}
-                  >
-                    {r.congest_lvl ?? "-"}
-                  </span>{" "}
-                  ({r.ppltn_min?.toLocaleString()}~{r.ppltn_max?.toLocaleString()}명)
-                </p>
-                <p>
-                  기온 {r.temp ?? "-"}℃ · 미세먼지 {r.pm10 ?? "-"} · 초미세먼지 {r.pm25 ?? "-"}
-                </p>
-                <p className="text-gray-500">
-                  {fmtTime(r.collected_at)} 수집 · 누적 {r.cnt}건 ({s.area})
-                </p>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-gray-400">수집 대기 중 ({s.area})</p>
-            )}
-          </div>
-        );
-      })}
-    </div>
+    <>
+      {best && (
+        <section className="rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-500 p-5 text-white shadow">
+          <p className="text-sm opacity-90">지금 가장 직관하기 좋은 곳</p>
+          <p className="mt-1 text-2xl font-extrabold">
+            {SPORT_EMOJI[best.stadium.sport]} {best.stadium.name} · {best.cond.score}점{" "}
+            {GRADE_STYLE[best.cond.grade].emoji}
+          </p>
+          <p className="mt-1 text-sm opacity-90">
+            {best.cond.parts.map((p) => `${p.label} ${p.note}`).join(" · ")}
+          </p>
+        </section>
+      )}
+
+      <section className="mt-6 h-80 overflow-hidden rounded-2xl border border-gray-200 sm:h-96">
+        <StadiumMap pins={pins} />
+      </section>
+      <p className="mt-2 text-xs text-gray-500">핀 숫자 = 직관 컨디션 점수 · 핀을 누르면 상세 페이지로 이동해요</p>
+
+      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {sorted.map((v) => (
+          <StadiumCard key={v.stadium.id} v={v} />
+        ))}
+      </section>
+
+      <p className="mt-6 text-xs text-gray-400">
+        서울 실시간 도시데이터를 15분마다 수집해요 · 지금까지 {total.toLocaleString()}건 저장
+      </p>
+    </>
   );
 }
 
 export default function Home() {
   return (
-    <main className="mx-auto w-full max-w-5xl p-6">
-      <h1 className="text-3xl font-extrabold">⚾⚽🏀🏐 오늘의 직관</h1>
-      <p className="mt-2 text-gray-600">
-        서울 실시간 도시데이터로 보는 경기장 컨디션 (데이터 수집 상태판)
-      </p>
-      <div className="mt-8">
-        <Suspense fallback={<p className="text-gray-400">불러오는 중…</p>}>
-          <StatusBoard />
+    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">⚾⚽🏀🏐 오늘의 직관</h1>
+          <p className="mt-1 text-gray-600">
+            서울 실시간 도시데이터로 보는 경기장 직관 컨디션
+          </p>
+        </div>
+        <Suspense fallback={null}>
+          <Today />
+        </Suspense>
+      </header>
+      <div className="mt-6">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
+          <Overview />
         </Suspense>
       </div>
     </main>
   );
+}
+
+async function Today() {
+  await connection();
+  return <p className="text-sm font-semibold text-gray-500">{kstNow()}</p>;
 }

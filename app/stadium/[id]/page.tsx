@@ -1,0 +1,338 @@
+// 경기장 상세: 컨디션 / 혼잡 / 언제 갈까 / 날씨 / 준비물
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
+import { changeOverHour, getHistory, getLatestFull, getUsualProfile } from "@/lib/data";
+import { checklist, CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
+import { kst, num } from "@/lib/seoul";
+import { STADIUMS } from "@/lib/stadiums";
+import { buildView, SPORT_EMOJI } from "@/lib/view";
+
+const kstHour = (d: Date) =>
+  Number(d.toLocaleString("en-US", { timeZone: "Asia/Seoul", hour: "2-digit", hour12: false })) % 24;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function Bar({ label, value, color = "bg-indigo-500" }: { label: string; value: number | null; color?: string }) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-14 shrink-0 text-gray-600">{label}</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+        <div className={`h-full ${color}`} style={{ width: `${Math.min(100, value ?? 0)}%` }} />
+      </div>
+      <span className="w-10 text-right font-semibold">{value ?? "-"}%</span>
+    </div>
+  );
+}
+
+async function Detail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await connection();
+  const s = STADIUMS.find((x) => x.id === id);
+  if (!s) notFound();
+
+  const full = await getLatestFull(s.area).catch(() => null);
+  const c = full?.data ?? null;
+  const p = c?.LIVE_PPLTN_STTS?.[0] ?? null;
+  const w = c?.WEATHER_STTS?.[0] ?? null;
+  const v = buildView(s, p, w);
+  const g = GRADE_STYLE[v.cond.grade];
+
+  const [history, usual] = await Promise.all([
+    getHistory(s.area, 24).catch(() => []),
+    getUsualProfile(s.area).catch(() => new Map<number, { avg: number; days: number }>()),
+  ]);
+  const change = changeOverHour(history);
+  // 기준 시각 = 마지막 수집 시각
+  const now = full ? new Date(full.collected_at).getTime() : 0;
+  const nowMid = v.ppltnMin !== null && v.ppltnMax !== null ? Math.round((v.ppltnMin + v.ppltnMax) / 2) : null;
+  const usualNow = now ? usual.get(kstHour(new Date(now))) : undefined;
+  const ratio = usualNow && nowMid ? Math.round((nowMid / usualNow.avg) * 10) / 10 : null;
+
+  // 혼잡 곡선 데이터: 지난 24시간 실측 + 앞으로 12시간 예측 + 평소
+  const fcst: { t: Date; mid: number; lvl: string }[] = Array.isArray(p?.FCST_PPLTN)
+    ? p.FCST_PPLTN.map((f: Record<string, string>) => ({
+        t: kst(f.FCST_TIME)!,
+        mid: Math.round(((num(f.FCST_PPLTN_MIN) ?? 0) + (num(f.FCST_PPLTN_MAX) ?? 0)) / 2),
+        lvl: f.FCST_CONGEST_LVL,
+      })).filter((f: { t: Date | null }) => f.t)
+    : [];
+  const points: CrowdPoint[] = [
+    ...history.map((h) => ({ ts: h.t.getTime(), actual: h.mid })),
+    ...(history.length && nowMid !== null ? [] : nowMid !== null ? [{ ts: now, actual: nowMid }] : []),
+    ...fcst.map((f) => ({ ts: f.t.getTime(), forecast: f.mid })),
+  ]
+    .sort((a, b) => a.ts - b.ts)
+    .map((pt) => ({ ...pt, usual: usual.get(kstHour(new Date(pt.ts)))?.avg ?? null }));
+  // 실측 마지막 점과 예측선을 이어준다
+  const lastActual = [...points].reverse().find((x) => x.actual != null);
+  if (lastActual) lastActual.forecast = lastActual.actual;
+
+  // 새벽(0~7시)은 추천 대상에서 뺀다
+  const awake = fcst.filter((f) => kstHour(f.t) >= 8);
+  const quietest = awake.length ? awake.reduce((a, b) => (b.mid < a.mid ? b : a)) : null;
+  const busiest = awake.length ? awake.reduce((a, b) => (b.mid > a.mid ? b : a)) : null;
+  const hh = (d: Date) => `${kstHour(d)}시`;
+
+  const items = checklist({
+    indoor: s.indoor,
+    temp: v.temp,
+    wind: v.wind,
+    minTemp: v.minTemp,
+    rainChance: v.rain?.max ?? v.rainChanceSoon,
+    uv: v.uv,
+    pm10: v.pm10,
+    pm25: v.pm25,
+    sunset: v.sunset,
+  });
+
+  const ages = [
+    ["10대↓", num(p?.PPLTN_RATE_0) !== null ? (num(p?.PPLTN_RATE_0)! + (num(p?.PPLTN_RATE_10) ?? 0)) : null],
+    ["20대", num(p?.PPLTN_RATE_20)],
+    ["30대", num(p?.PPLTN_RATE_30)],
+    ["40대", num(p?.PPLTN_RATE_40)],
+    ["50대", num(p?.PPLTN_RATE_50)],
+    ["60대↑", num(p?.PPLTN_RATE_60) !== null ? (num(p?.PPLTN_RATE_60)! + (num(p?.PPLTN_RATE_70) ?? 0)) : null],
+  ] as const;
+
+  return (
+    <div className="space-y-5">
+      {/* 상단 요약 */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-gray-500">
+              {SPORT_EMOJI[s.sport]} {s.sport} · {s.indoor ? "실내" : "야외"} · 데이터 구역 「{s.area}」
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold">{s.name}</h1>
+            <p className="text-sm text-gray-600">{s.teams.join(" · ")}</p>
+          </div>
+          {v.hasData && (
+            <div className={`rounded-2xl px-5 py-3 text-center text-white ${g.bg}`}>
+              <p className="text-xs font-semibold opacity-90">직관 컨디션</p>
+              <p className="text-4xl font-extrabold leading-tight">{v.cond.score}</p>
+              <p className="text-sm font-bold">
+                {g.emoji} {v.cond.grade}
+              </p>
+            </div>
+          )}
+        </div>
+        {v.hasData && (
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            {v.cond.parts.map((pt) => (
+              <div key={pt.label} className="rounded-xl bg-gray-50 p-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold">{pt.label}</span>
+                  <span className="text-xs text-gray-500">비중 {Math.round(pt.weight * 100)}%</span>
+                </div>
+                <p className="mt-1 text-2xl font-bold">{pt.score ?? "-"}</p>
+                <p className="text-xs text-gray-500">{pt.note}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-xs text-gray-400">
+          인구 {v.ppltnTime ?? "-"} · 날씨 {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
+        </p>
+      </section>
+
+      {/* 혼잡 */}
+      <Section title="👥 지금 붐비나요?">
+        {p ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-3">
+              <p>
+                <span className={`rounded-lg px-2.5 py-1 text-lg font-bold ${CONGEST_STYLE[v.congest ?? ""] ?? ""}`}>
+                  {v.congest}
+                </span>{" "}
+                <span className="text-gray-600">
+                  약 {v.ppltnMin?.toLocaleString()}~{v.ppltnMax?.toLocaleString()}명
+                </span>
+              </p>
+              {v.congestMsg && <p className="text-sm text-gray-600">{v.congestMsg}</p>}
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded-xl bg-gray-50 p-3">
+                  <p className="text-xs text-gray-500">관중 유입 트래커 (1시간)</p>
+                  {change ? (
+                    <p className={`mt-1 text-lg font-bold ${change.pct > 0 ? "text-rose-600" : "text-sky-600"}`}>
+                      {change.pct > 0 ? "📈 몰려오는 중" : change.pct < 0 ? "📉 빠지는 중" : "➖ 변화 없음"}{" "}
+                      {change.pct > 0 ? "+" : ""}
+                      {change.pct}%
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-gray-400">기록이 1시간 이상 쌓이면 표시돼요</p>
+                  )}
+                </div>
+                <div className="rounded-xl bg-gray-50 p-3">
+                  <p className="text-xs text-gray-500">평소 이 시간 대비</p>
+                  {ratio ? (
+                    <p className="mt-1 text-lg font-bold">
+                      {ratio >= 1.15 ? "🔺" : ratio <= 0.85 ? "🔻" : "➖"} {ratio}배
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-gray-400">하루치 기록이 쌓이면 표시돼요</p>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold">지금 여기 있는 사람들</p>
+              <Bar label="남성" value={num(p.MALE_PPLTN_RATE)} color="bg-sky-500" />
+              <Bar label="여성" value={num(p.FEMALE_PPLTN_RATE)} color="bg-pink-500" />
+              {ages.map(([l, val]) => (
+                <Bar key={l} label={l} value={val === null ? null : Math.round(val * 10) / 10} />
+              ))}
+              <Bar label="방문객" value={num(p.NON_RESNT_PPLTN_RATE)} color="bg-amber-500" />
+            </div>
+          </div>
+        ) : (
+          <p className="text-gray-400">인구 데이터를 기다리는 중이에요.</p>
+        )}
+      </Section>
+
+      {/* 언제 갈까 */}
+      <Section title="⏰ 언제 가면 덜 붐빌까?">
+        {points.length > 1 ? (
+          <>
+            <CrowdChart data={points} now={now} />
+            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              {quietest && (
+                <p className="rounded-xl bg-emerald-50 p-3">
+                  🟢 앞으로 12시간(8~23시) 중 가장 한산: <b>{hh(quietest.t)}</b> ({quietest.lvl})
+                </p>
+              )}
+              {busiest && (
+                <p className="rounded-xl bg-rose-50 p-3">
+                  🔴 가장 붐빔 예상: <b>{hh(busiest.t)}</b> ({busiest.lvl})
+                </p>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-gray-400">
+              실측은 15분마다 우리가 수집한 값, 예측은 서울시 AI 12시간 예측, 평소는 지난 날들의 같은 시간 평균이에요.
+            </p>
+          </>
+        ) : (
+          <p className="text-gray-400">그래프를 그릴 데이터가 아직 부족해요.</p>
+        )}
+      </Section>
+
+      {/* 날씨 */}
+      <Section title="🌤️ 날씨 · 대기질">
+        {w ? (
+          <>
+            <div className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
+              <div className="rounded-xl bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">기온 / 체감</p>
+                <p className="mt-1 text-lg font-bold">
+                  {v.temp ?? "-"}℃ / {v.feel ?? "-"}℃
+                </p>
+                <p className="text-xs text-gray-500">
+                  최저 {v.minTemp ?? "-"} · 최고 {v.maxTemp ?? "-"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">미세먼지</p>
+                <p className="mt-1 text-lg font-bold">{pm10Level(v.pm10) ?? "측정 중"}</p>
+                <p className="text-xs text-gray-500">{v.pm10 ?? "-"} ㎍/㎥</p>
+              </div>
+              <div className="rounded-xl bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">초미세먼지</p>
+                <p className="mt-1 text-lg font-bold">{pm25Level(v.pm25) ?? "측정 중"}</p>
+                <p className="text-xs text-gray-500">{v.pm25 ?? "-"} ㎍/㎥</p>
+              </div>
+              <div className="rounded-xl bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">자외선 · 일몰</p>
+                <p className="mt-1 text-lg font-bold">{v.uv ?? "-"}</p>
+                <p className="text-xs text-gray-500">일몰 {v.sunset ?? "-"}</p>
+              </div>
+            </div>
+
+            {v.rain && (
+              <p
+                className={`mt-3 rounded-xl p-3 text-sm ${
+                  v.rain.level === "높음" ? "bg-rose-50" : v.rain.level === "보통" ? "bg-amber-50" : "bg-emerald-50"
+                }`}
+              >
+                ☂️ <b>우천 취소 위험 {v.rain.level}</b> · 저녁 경기 시간대({v.rain.from}~{v.rain.to}시) 최대 강수확률{" "}
+                {v.rain.max}%{v.rain.precip ? ` · ${v.rain.precip} 예보` : ""}
+              </p>
+            )}
+            {s.indoor && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm">🏟️ 실내 경기장이라 비가 와도 경기는 열려요.</p>}
+
+            {v.fc.length > 0 && (
+              <div className="mt-4 overflow-x-auto">
+                <div className="flex gap-1.5">
+                  {v.fc.map((f) => {
+                    const game = f.hour >= 17 && f.hour <= 22;
+                    return (
+                      <div
+                        key={f.time.getTime()}
+                        className={`w-14 shrink-0 rounded-lg p-2 text-center text-xs ${
+                          game ? "bg-indigo-50 ring-1 ring-indigo-200" : "bg-gray-50"
+                        }`}
+                      >
+                        <p className="font-semibold">{f.hour}시</p>
+                        <p className="mt-1 text-base">
+                          {f.precip && f.precip !== "없음" ? "🌧️" : f.sky === "맑음" ? "☀️" : f.sky === "구름많음" ? "⛅" : "☁️"}
+                        </p>
+                        <p className="font-bold">{f.temp ?? "-"}°</p>
+                        <p className="text-sky-600">{f.rainChance ?? 0}%</p>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-gray-400">보라색 칸 = 저녁 경기 시간대 (17~22시)</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="text-gray-400">날씨 데이터를 기다리는 중이에요.</p>
+        )}
+      </Section>
+
+      {/* 준비물 */}
+      <Section title="🎒 오늘 직관 준비물">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {items.map((it) => (
+            <li key={it.label} className="flex items-start gap-3 rounded-xl bg-gray-50 p-3">
+              <span className="text-2xl">{it.emoji}</span>
+              <span>
+                <span className="font-semibold">{it.label}</span>
+                <span className="block text-xs text-gray-500">{it.reason}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  );
+}
+
+export default function StadiumPage({ params }: PageProps<"/stadium/[id]">) {
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+      <Link href="/" className="text-sm text-indigo-600 hover:underline">
+        ← 전체 경기장
+      </Link>
+      <div className="mt-4">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
+          <Detail params={params} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+export function generateStaticParams() {
+  return STADIUMS.map((s) => ({ id: s.id }));
+}
