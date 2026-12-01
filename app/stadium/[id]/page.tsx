@@ -19,7 +19,9 @@ import {
   subwayFlow,
   walkMin,
 } from "@/lib/transport";
-import { changeOverHour, getHistory, getLatestFull, getLatestSummary, getUsualProfile } from "@/lib/data";
+import { NextGameCard, UpcomingList } from "@/components/GameBlocks";
+import { currentTime, gameLabel, upcomingGames } from "@/lib/games";
+import { changeOverHour, getGameDayStats, getHistory, getLatestFull, getLatestSummary, getUsualProfile } from "@/lib/data";
 import { checklist, CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { kst, num } from "@/lib/seoul";
 import { STADIUMS } from "@/lib/stadiums";
@@ -149,6 +151,18 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const busiest = awake.length ? awake.reduce((a, b) => (b.mid > a.mid ? b : a)) : null;
   const hh = (d: Date) => `${kstHour(d)}시`;
 
+  // 경기 일정 · 빅매치 지수
+  const t0 = currentTime();
+  const plans = upcomingGames({ stadiumId: s.id, limit: 8, now: t0 });
+  const next = plans[0] ?? null;
+  const near = (t: Date, at: Date) => Math.abs(t.getTime() - at.getTime()) <= 30 * 60_000;
+  const crowdAt = next ? fcst.find((f) => near(f.t, next.start)) : undefined;
+  const weatherAt = next ? v.fc.find((f) => near(f.time, next.start)) : undefined;
+  const neighbors = STADIUMS.filter((x) => x.area === s.area && x.id !== s.id)
+    .map((x) => ({ s: x, p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0 })[0] }))
+    .filter((x) => x.p);
+  const gameStats = await getGameDayStats(s.id).catch(() => []);
+
   const items = checklist({
     indoor: s.indoor,
     temp: v.temp,
@@ -210,6 +224,64 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           인구 {v.ppltnTime ?? "-"} · 날씨 {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
         </p>
       </section>
+
+      {/* 경기 일정 · 빅매치 */}
+      <Section title="📅 다음 경기 · 빅매치 지수">
+        {next ? (
+          <div className="space-y-4">
+            <NextGameCard
+              p={next}
+              now={t0}
+              indoor={s.indoor}
+              crowdForecast={crowdAt ? { lvl: crowdAt.lvl, mid: crowdAt.mid } : null}
+              weatherAt={weatherAt ? { temp: weatherAt.temp, rainChance: weatherAt.rainChance, sky: weatherAt.sky } : null}
+            />
+            {plans.length > 1 && (
+              <div>
+                <p className="mb-1 text-sm font-semibold text-gray-700">이후 홈 경기</p>
+                <UpcomingList plans={plans.slice(1)} now={t0} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-600">
+            지금은 {s.sport} 시즌이 아니라 등록된 홈 경기가 없어요. 일정이 나오면 여기에 빅매치 지수와 함께 표시돼요.
+          </p>
+        )}
+        {neighbors.map((n) => (
+          <p key={n.s.id} className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            ⚠️ 같은 구역 「{s.area}」의 {n.s.name}에서 {gameLabel(n.p.game)} {n.p.game.home} vs {n.p.game.away} 경기가 있어요
+            (빅매치 지수 {n.p.big.index}). 이 시간엔 주변이 평소보다 붐빌 수 있어요.
+          </p>
+        ))}
+        <div className="mt-4">
+          <p className="text-sm font-semibold text-gray-700">📈 경기날 효과 (우리가 모은 기록)</p>
+          {gameStats.some((g) => g.peak !== null) ? (
+            <ul className="mt-2 space-y-1 text-sm">
+              {gameStats
+                .filter((g) => g.peak !== null)
+                .map((g) => {
+                  const r = g.usual ? Math.round((g.peak! / g.usual) * 10) / 10 : null;
+                  return (
+                    <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
+                      <span>
+                        {new Date(g.starts_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}{" "}
+                        {g.home} vs {g.away} <span className="text-xs text-gray-500">(지수 {g.big_index})</span>
+                      </span>
+                      <span className="font-semibold">
+                        최대 {g.peak!.toLocaleString()}명{r ? ` · 평소의 ${r}배` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-gray-500">
+              경기가 끝나면 그 시간대 실제 인구를 평소와 비교해 여기에 쌓아요. 빅매치 지수가 실제로 맞는지도 확인할 수 있어요.
+            </p>
+          )}
+        </div>
+      </Section>
 
       {/* 혼잡 */}
       <Section title="👥 지금 붐비나요?">

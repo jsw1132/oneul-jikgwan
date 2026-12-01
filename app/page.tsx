@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
 import { collectIfStale } from "@/lib/collect";
+import { BigBadge, UpcomingList } from "@/components/GameBlocks";
 import StadiumMap from "@/components/StadiumMap";
+import { currentTime, dday, gameLabel, upcomingGames, type GamePlan } from "@/lib/games";
 import { getCollectStats, getLatestSummary } from "@/lib/data";
 import { CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
@@ -19,7 +21,7 @@ function kstNow() {
   });
 }
 
-function StadiumCard({ v }: { v: StadiumView }) {
+function StadiumCard({ v, next, now }: { v: StadiumView; next?: GamePlan; now: number }) {
   const s = v.stadium;
   const g = GRADE_STYLE[v.cond.grade];
   return (
@@ -70,6 +72,19 @@ function StadiumCard({ v }: { v: StadiumView }) {
         <p className="mt-4 text-sm text-gray-400">데이터 수집 대기 중</p>
       )}
 
+      <p className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-600">
+        {next ? (
+          <>
+            <span>
+              📅 {dday(next, now)} · {gameLabel(next.game)} {next.game.home} vs {next.game.away}
+            </span>
+            <BigBadge p={next} />
+          </>
+        ) : (
+          <span className="text-gray-400">📅 예정된 홈 경기 없음 (비시즌)</span>
+        )}
+      </p>
+
       {v.rain && (
         <p className="mt-3 text-xs text-gray-600">
           ☂️ 저녁({v.rain.from}~{v.rain.to}시) 우천 위험 <b>{v.rain.level}</b> · 최대 강수확률 {v.rain.max}%
@@ -97,6 +112,10 @@ async function Overview() {
     views = STADIUMS.map((s) => buildView(s, null, null));
   }
   const sorted = [...views].sort((a, b) => b.cond.score - a.cond.score);
+  const now = currentTime();
+  const upcoming = upcomingGames({ limit: 6, now });
+  const nextOf = (id: string) => upcoming.find((p) => p.game.stadiumId === id) ?? upcomingGames({ stadiumId: id, limit: 1, now })[0];
+  const todays = upcoming.filter((p) => ["오늘", "경기 중"].includes(dday(p, now)));
   const best = sorted.find((v) => v.hasData);
 
   const pins = views.map((v) => ({
@@ -125,6 +144,27 @@ async function Overview() {
         </section>
       )}
 
+      {todays.length > 0 && (
+        <section className="mt-4 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4">
+          <p className="text-sm font-bold text-rose-700">🎟️ 오늘 서울 경기</p>
+          {todays.map((p) => (
+            <p key={p.game.id} className="mt-1 text-sm">
+              {gameLabel(p.game)} · {p.game.home} vs {p.game.away} <BigBadge p={p} />
+            </p>
+          ))}
+        </section>
+      )}
+
+      <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex items-end justify-between">
+          <h2 className="text-lg font-bold">📅 다가오는 서울 경기</h2>
+          <p className="text-xs text-gray-500">🔥 빅매치 지수 = 요일·라이벌·순위·특별 매치로 계산</p>
+        </div>
+        <div className="mt-2">
+          <UpcomingList plans={upcoming} now={now} />
+        </div>
+      </section>
+
       <section className="mt-6 h-80 overflow-hidden rounded-2xl border border-gray-200 sm:h-96">
         <StadiumMap pins={pins} />
       </section>
@@ -132,7 +172,7 @@ async function Overview() {
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((v) => (
-          <StadiumCard key={v.stadium.id} v={v} />
+          <StadiumCard key={v.stadium.id} v={v} next={nextOf(v.stadium.id)} now={now} />
         ))}
       </section>
 

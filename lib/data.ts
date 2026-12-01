@@ -102,3 +102,42 @@ export async function getUsualProfile(area: string) {
     GROUP BY 1`;
   return new Map(rows.map((r) => [r.h, { avg: Math.round(r.avg), days: r.days }]));
 }
+
+export type GameDayStat = {
+  id: string;
+  starts_at: Date;
+  home: string;
+  away: string;
+  big_index: number;
+  peak: number | null;
+  usual: number | null;
+};
+
+/**
+ * 지난 경기들의 "경기날 효과": 경기 전후(시작 1시간 전 ~ 종료 30분 후) 최대 인구 vs
+ * 경기가 없던 날 같은 시간대 평균 인구
+ */
+export async function getGameDayStats(stadiumId: string, limit = 8): Promise<GameDayStat[]> {
+  const sql = db();
+  const rows = await sql<(Omit<GameDayStat, "peak" | "usual"> & { peak: number | null; usual: number | null })[]>`
+    SELECT g.id, g.starts_at, g.home, g.away, g.big_index,
+      (SELECT max((s.ppltn_min + s.ppltn_max) / 2.0)::float FROM snapshots s
+        WHERE s.area = g.area
+          AND s.ppltn_time BETWEEN g.starts_at - interval '60 minutes' AND g.ends_at + interval '30 minutes') AS peak,
+      (SELECT avg((s.ppltn_min + s.ppltn_max) / 2.0)::float FROM snapshots s
+        WHERE s.area = g.area
+          AND extract(hour FROM s.ppltn_time AT TIME ZONE 'Asia/Seoul')
+              = extract(hour FROM g.starts_at AT TIME ZONE 'Asia/Seoul')
+          AND NOT EXISTS (
+            SELECT 1 FROM games g2 WHERE g2.area = g.area
+              AND date(g2.starts_at AT TIME ZONE 'Asia/Seoul') = date(s.ppltn_time AT TIME ZONE 'Asia/Seoul'))) AS usual
+    FROM games g
+    WHERE g.stadium_id = ${stadiumId} AND g.ends_at < now()
+    ORDER BY g.starts_at DESC
+    LIMIT ${limit}`;
+  return rows.map((r) => ({
+    ...r,
+    peak: r.peak === null ? null : Math.round(r.peak),
+    usual: r.usual === null ? null : Math.round(r.usual),
+  }));
+}

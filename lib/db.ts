@@ -1,4 +1,6 @@
 import postgres from "postgres";
+import { GAMES, bigMatchIndex, planGame } from "./games";
+import { STADIUMS } from "./stadiums";
 
 declare global {
   // 개발 서버에서 핫리로드 때마다 연결이 늘어나지 않도록 재사용
@@ -72,10 +74,51 @@ export function ensureSchema() {
           detail JSONB
         )`;
       await sql`ALTER TABLE collect_log ADD COLUMN IF NOT EXISTS source TEXT`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS games (
+          id TEXT PRIMARY KEY,
+          stadium_id TEXT NOT NULL,
+          area TEXT NOT NULL,
+          league TEXT NOT NULL,
+          starts_at TIMESTAMPTZ NOT NULL,
+          ends_at TIMESTAMPTZ NOT NULL,
+          home TEXT NOT NULL,
+          away TEXT NOT NULL,
+          tags TEXT[] NOT NULL DEFAULT '{}',
+          big_index INT NOT NULL
+        )`;
+      await syncGames();
     })().catch((e) => {
       ready = null;
       throw e;
     });
   }
   return ready;
+}
+
+/** 코드에 등록한 경기 일정을 DB games 테이블에 반영 (있으면 갱신) */
+export async function syncGames() {
+  const sql = db();
+  const rows = GAMES.map((gm) => {
+    const p = planGame(gm);
+    return {
+      id: gm.id,
+      stadium_id: gm.stadiumId,
+      area: STADIUMS.find((s) => s.id === gm.stadiumId)!.area,
+      league: gm.league,
+      starts_at: p.start,
+      ends_at: p.end,
+      home: gm.home,
+      away: gm.away,
+      tags: gm.tags ?? [],
+      big_index: bigMatchIndex(gm).index,
+    };
+  });
+  if (!rows.length) return;
+  await sql`
+    INSERT INTO games ${sql(rows)}
+    ON CONFLICT (id) DO UPDATE SET
+      stadium_id = EXCLUDED.stadium_id, area = EXCLUDED.area, league = EXCLUDED.league,
+      starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, home = EXCLUDED.home,
+      away = EXCLUDED.away, tags = EXCLUDED.tags, big_index = EXCLUDED.big_index`;
 }
