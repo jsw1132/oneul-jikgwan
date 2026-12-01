@@ -26,7 +26,6 @@ function fmtTime(d: Date | string | null) {
 
 async function StatusBoard() {
   await connection();
-  const sql = db();
 
   let rows: {
     area: string;
@@ -40,6 +39,7 @@ async function StatusBoard() {
     cnt: number;
   }[] = [];
   try {
+    const sql = db();
     rows = await sql`
       SELECT s.area, s.collected_at, s.congest_lvl, s.ppltn_min, s.ppltn_max,
              s.temp, s.pm10, s.pm25, c.cnt::int AS cnt
