@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { dday, gameLabel, hm, type GamePlan } from "@/lib/games";
 import { STADIUMS } from "@/lib/stadiums";
-import { SPORT_EMOJI } from "@/lib/view";
+import { team } from "@/lib/teams";
+import { Matchup } from "./TeamBadge";
 
 export const LEVEL_STYLE: Record<string, string> = {
   빅매치: "bg-flag text-white",
@@ -31,17 +32,18 @@ export function GameTicket({ p, now, href = true }: { p: GamePlan; now: number; 
   const d = dday(p, now);
   const soon = d === "오늘" || d === "경기 중" || d === "내일";
   const body = (
-    <div className="ticket h-full transition-colors hover:border-turf">
-      <div className="min-w-0 p-4">
+    <div className="ticket h-full overflow-hidden transition-colors hover:border-turf">
+      <div className="relative min-w-0 p-4 pl-5">
+        <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(${team(p.game.home).color}, ${team(p.game.away).color})` }} aria-hidden />
         <p className="flex flex-wrap items-center gap-2 text-xs text-mute">
           <span className={`rounded px-1.5 py-0.5 font-bold ${soon ? "bg-turf text-white" : "bg-paper text-ink"}`}>{d}</span>
-          <span>{gameLabel(p.game)}</span>
-          <span>{p.game.league}</span>
+          <span className="whitespace-nowrap">{gameLabel(p.game)}</span>
+          <span className="whitespace-nowrap">{p.game.league}</span>
         </p>
-        <p className="mt-2 font-display text-xl leading-tight">
-          {SPORT_EMOJI[s.sport]} {p.game.home} <span className="text-mute">vs</span> {p.game.away}
-        </p>
-        <p className="mt-1 text-xs text-mute">
+        <div className="mt-2.5">
+          <Matchup home={p.game.home} away={p.game.away} size="sm" />
+        </div>
+        <p className="mt-2 text-xs text-mute">
           {s.name}
           {p.game.away.includes("승자") && <span className="ml-1 text-[#a87400]">(상대 미정, 조건부 경기)</span>}
         </p>
@@ -98,11 +100,12 @@ export function NextGameCard({
         <div className="min-w-0 p-5">
           <p className="text-sm text-mute">
             <b className="mr-2 rounded bg-turf px-1.5 py-0.5 text-white">{d}</b>
-            {gameLabel(p.game)}, {p.game.league}
+            <span className="whitespace-nowrap">{gameLabel(p.game)}</span>{" "}
+            <span className="whitespace-nowrap">{p.game.league}</span>
           </p>
-          <p className="mt-2 font-display text-3xl leading-tight">
-            {p.game.home} <span className="text-mute">vs</span> {p.game.away}
-          </p>
+          <div className="mt-3">
+            <Matchup home={p.game.home} away={p.game.away} size="lg" />
+          </div>
           {p.game.tags?.length ? (
             <p className="mt-2 flex flex-wrap gap-1">
               {p.game.tags.map((t) => (
