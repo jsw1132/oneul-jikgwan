@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
 import { collectIfStale } from "@/lib/collect";
+import CongestAlert from "@/components/CongestAlert";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
 import TransportMap from "@/components/TransportMap";
 import { getLiveCity } from "@/lib/live";
@@ -174,8 +175,10 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     GAMES.filter((gm) => gm.stadiumId === s.id)
       .map(planGame)
       .find((pl) => pl.start.getTime() - 6 * 3600_000 < t0 && pl.exitRush.to.getTime() + 30 * 60_000 > t0) ?? null;
-  const foodTips = cmMain ? foodAdvice(cmMain, todayPlan?.start ?? null, t0) : [];
-  const quietFood = (cmMain?.categories ?? []).filter((x) => x.food && x.lvl === "한산한").map((x) => x.name);
+  // 경기장 구역에 상권 데이터가 없으면(예: 잠실종합운동장) 주변 구역(먹자골목 등)을 기준으로 조언
+  const cmBase = cmMain ?? cmNearby[0]?.cm ?? null;
+  const foodTips = cmBase ? foodAdvice(cmBase, todayPlan?.start ?? null, t0) : [];
+  const quietFood = (cmBase?.categories ?? []).filter((x) => x.food && x.lvl === "한산한").map((x) => x.name);
 
   // 퇴장 러시 · 나갈까 기다릴까
   const advice = exitAdvice({
@@ -367,6 +370,22 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       </Section>
 
       {/* 언제 갈까 */}
+      <Section title="🔔 혼잡 알림">
+        <CongestAlert
+          area={s.area}
+          stadium={s.name}
+          current={v.congest}
+          arrive={
+            next
+              ? {
+                  at: new Date(next.start.getTime() - next.arriveBefore * 60_000).toISOString(),
+                  label: `${gameLabel(next.game)} ${next.game.home} vs ${next.game.away}`,
+                }
+              : null
+          }
+        />
+      </Section>
+
       <Section title="⏰ 언제 가면 덜 붐빌까?">
         {points.length > 1 ? (
           <>
@@ -596,7 +615,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                   </div>
                   {cm!.topAge && (
                     <p className="mt-2 text-xs text-gray-500">
-                      지금 결제하는 사람: {cm!.topAge.label}가 가장 많아요 ({cm!.topAge.rate}%)
+                      지금 결제하는 사람: {cm!.topAge.label}
+                      {cm!.topAge.label.endsWith("상") ? "이" : "가"} 가장 많아요 ({cm!.topAge.rate}%)
                       {cm!.male !== null && cm!.female !== null ? ` · 남 ${cm!.male}% / 여 ${cm!.female}%` : ""}
                     </p>
                   )}
@@ -612,7 +632,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-xs text-gray-400">업종별 혼잡은 서울시 실시간 상권(카드 결제) 데이터예요. 가게 수는 월 단위 집계예요.</p>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">이 구역은 지금 실시간 상권 데이터가 없어요.</p>
+          <p className="text-sm text-gray-500">서울시가 이 구역(「{s.area}」)의 실시간 상권 데이터를 제공하지 않아요.</p>
         )}
       </Section>
 

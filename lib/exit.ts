@@ -40,7 +40,8 @@ export function surge(c: CityData | null, kind: "SUB" | "BUS"): Surge {
   const b10 = mid(o, `${kind}_10WTHN_GTON_PPLTN_MIN`, `${kind}_10WTHN_GTON_PPLTN_MAX`);
   const b30 = mid(o, `${kind}_30WTHN_GTON_PPLTN_MIN`, `${kind}_30WTHN_GTON_PPLTN_MAX`);
   const avg10 = b30 !== null ? Math.round(b30 / 3) : null;
-  const ratio = b10 !== null && avg10 ? Math.round((b10 / avg10) * 100) / 100 : null;
+  // 30분 동안 탄 사람이 너무 적으면(10분당 20명 미만) 배수가 의미 없어서 표시하지 않는다
+  const ratio = b10 !== null && avg10 && avg10 >= 20 ? Math.round((b10 / avg10) * 100) / 100 : null;
   return { board10: b10, boardAvg10: avg10, ratio };
 }
 

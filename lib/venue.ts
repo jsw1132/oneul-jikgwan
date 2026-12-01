@@ -7,10 +7,12 @@ import type { Bike } from "./transport";
 export const CMRCL_STYLE: Record<string, string> = {
   한산한: "bg-emerald-100 text-emerald-800",
   보통: "bg-yellow-100 text-yellow-800",
-  바쁜: "bg-orange-100 text-orange-800",
+  분주한: "bg-orange-100 text-orange-800",
+  바쁜: "bg-red-100 text-red-800",
   붐비는: "bg-red-100 text-red-800",
 };
-const LVL_RANK: Record<string, number> = { 한산한: 0, 보통: 1, 바쁜: 2, 붐비는: 3 };
+// 서울시 실시간 상권 단계: 한산한 < 보통 < 분주한 < 바쁜
+const LVL_RANK: Record<string, number> = { 한산한: 0, 보통: 1, 분주한: 2, 바쁜: 3, 붐비는: 3 };
 
 export type Category = {
   big: string;
@@ -97,7 +99,7 @@ export function foodAdvice(cm: Commerce, gameStart: Date | null, now: number) {
     if (mins > 120) tips.push("경기 2시간 전까지는 식당이 비교적 여유로워요. 여유 있게 먹고 들어가세요");
     else if (mins > 0) tips.push(`경기 시작 ${mins}분 전 — 식당 대신 편의점·포장으로 빠르게 해결하는 게 좋아요`);
   }
-  if (cm.lvl === "붐비는" || cm.lvl === "바쁜") tips.push("주변 상권 전체가 바빠요. 경기장 안 매점도 줄이 길 수 있어요");
+  if ((LVL_RANK[cm.lvl] ?? 0) >= 2) tips.push("주변 상권 전체가 바빠요. 경기장 안 매점도 줄이 길 수 있어요");
   return tips;
 }
 

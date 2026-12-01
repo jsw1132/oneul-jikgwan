@@ -193,9 +193,14 @@ export default function Home() {
             서울 실시간 도시데이터로 보는 경기장 직관 컨디션
           </p>
         </div>
-        <Suspense fallback={null}>
-          <Today />
-        </Suspense>
+        <div className="flex items-center gap-3">
+          <Link href="/insights" className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+            📊 인사이트
+          </Link>
+          <Suspense fallback={null}>
+            <Today />
+          </Suspense>
+        </div>
       </header>
       <div className="mt-6">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
