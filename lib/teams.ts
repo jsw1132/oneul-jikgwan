@@ -78,3 +78,16 @@ export function stripe(names: string[]) {
   const step = 100 / cs.length;
   return `linear-gradient(90deg, ${cs.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(", ")})`;
 }
+
+/**
+ * 응원석 배경: 홈팀 색을 대각선으로 이어 붙이고, 응원 수건 같은 굵은 사선 무늬를 얹는다
+ * 팀이 하나면 대표 색에서 보조 색 쪽으로 살짝 넘어간다
+ */
+export function cheerBg(names: string[]) {
+  const ts = names.map((n) => team(n));
+  const cols = ts.length >= 2 ? ts.map((t) => t.color) : [ts[0].color, `color-mix(in srgb, ${ts[0].color} 70%, ${ts[0].accent})`];
+  return [
+    "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 18px, transparent 18px 36px)",
+    `linear-gradient(120deg, ${cols.join(", ")})`,
+  ].join(", ");
+}

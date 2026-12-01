@@ -62,6 +62,25 @@ body {
   text-shadow: 0 0 6px rgb(255 122 110 / 0.5), 0 0 16px rgb(255 122 110 / 0.2);
 }
 
+/* 응원석 배너: 팀 색 위 흰 글씨가 잘 읽히도록 살짝 그림자 */
+.cheer {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.cheer .bg-white,
+.cheer .bg-white *,
+.cheer [class*="bg-white/90"],
+.cheer [class*="bg-white/90"] * {
+  text-shadow: none;
+}
+
+/* 점수 카드 숫자 */
+.score-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* 입장권: 본권과 절취선 + 반원 홈 */
 .ticket {
   position: relative;

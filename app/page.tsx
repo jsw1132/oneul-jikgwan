@@ -7,7 +7,7 @@ import { collectIfStale } from "@/lib/collect";
 import { BigBadge, GameTicket } from "@/components/GameBlocks";
 import StadiumMap from "@/components/StadiumMap";
 import TeamBadge from "@/components/TeamBadge";
-import { stripe, team } from "@/lib/teams";
+import { cheerBg, stripe, team } from "@/lib/teams";
 import { getCollectStats, getLatestSummary } from "@/lib/data";
 import {
   currentTime,
@@ -34,87 +34,119 @@ function kstNow() {
   });
 }
 
-const GRADE_LED: Record<string, string> = {
-  최고: "led-green",
-  좋음: "",
-  보통: "",
-  비추: "led-red",
-};
+/** 점수 카드: 흰 바탕에 등급 색 숫자 */
+function ScoreCard({ v, size = "lg" }: { v: StadiumView; size?: "lg" | "sm" }) {
+  const g = GRADE_STYLE[v.cond.grade];
+  return size === "lg" ? (
+    <div className="rounded-2xl bg-white px-6 py-4 text-center text-ink shadow-[0_8px_30px_rgb(0_0_0/0.18)]">
+      <p className="text-xs font-semibold text-mute">직관 컨디션</p>
+      <p className={`score-num mt-1 text-7xl sm:text-8xl ${g.text}`}>
+        {v.cond.score}
+      </p>
+      <p className="mt-1 font-bold">
+        {g.emoji} {v.cond.grade}
+      </p>
+    </div>
+  ) : (
+    <div
+      className="shrink-0 rounded-lg border-2 bg-white px-2.5 py-1.5 text-center"
+      style={{ borderColor: g.pin }}
+    >
+      <p className={`score-num text-2xl ${g.text}`}>{v.cond.score}</p>
+      <p className="text-[10px] font-semibold text-mute">{v.cond.grade}</p>
+    </div>
+  );
+}
 
-/** 전광판: 지금 가장 좋은 곳 + 6개 경기장 순위표 */
-function Scoreboard({
-  sorted,
-  total,
-}: {
-  sorted: StadiumView[];
-  total: number;
-}) {
+/** 응원석 배너(지금 가장 좋은 곳, 홈팀 색) + 경기장 순위표 */
+function Hero({ sorted, total }: { sorted: StadiumView[]; total: number }) {
   const best = sorted.find((v) => v.hasData);
   return (
     <section
-      className="scoreboard overflow-hidden rounded-xl"
-      aria-label="지금 직관 컨디션 전광판"
+      className="grid gap-4 lg:grid-cols-[1.35fr_1fr]"
+      aria-label="지금 직관 컨디션"
     >
-      <div className="grid md:grid-cols-[1.1fr_1fr]">
-        <div className="border-b border-white/10 p-6 md:border-b-0 md:border-r">
-          <p className="text-sm text-white/60">지금 가장 직관하기 좋은 곳</p>
-          {best ? (
-            <Link
-              href={`/stadium/${best.stadium.id}`}
-              className="group mt-2 block"
-            >
-              <p className="font-display text-3xl text-white group-hover:underline sm:text-4xl">
-                {SPORT_EMOJI[best.stadium.sport]} {best.stadium.name}
-              </p>
-              <div className="mt-3 flex items-end gap-4">
-                <span
-                  className={`led text-7xl leading-none sm:text-8xl ${GRADE_LED[best.cond.grade]}`}
-                >
-                  {best.cond.score}
-                </span>
-                <span className="pb-2 text-lg font-bold text-white">
-                  {GRADE_STYLE[best.cond.grade].emoji} {best.cond.grade}
-                </span>
-              </div>
-              <p className="mt-3 text-sm text-white/70">
-                혼잡 {best.congest ?? "-"}, 체감 {best.feel ?? "-"}℃, 미세먼지{" "}
-                {pm10Level(best.pm10) ?? "측정 중"}
-              </p>
-            </Link>
-          ) : (
-            <p className="mt-2 text-white/70">
-              데이터를 모으는 중이에요. 잠시 뒤 다시 확인하세요.
+      {best ? (
+        <Link
+          href={`/stadium/${best.stadium.id}`}
+          className="cheer group relative flex flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 sm:flex-row sm:items-end sm:p-8"
+          style={{ background: cheerBg(best.stadium.teams) }}
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-semibold opacity-90">
+              지금 가장 직관하기 좋은 곳
             </p>
-          )}
-        </div>
-        <ol className="divide-y divide-white/10 px-2 py-2">
-          {sorted.map((v, i) => (
-            <li key={v.stadium.id}>
-              <Link
-                href={`/stadium/${v.stadium.id}`}
-                className="flex items-center gap-3 rounded px-3 py-2.5 hover:bg-white/5"
-              >
-                <span className="w-5 text-right font-display text-white/40">
-                  {i + 1}
-                </span>
-                <span className="flex-1 truncate text-white">
-                  {SPORT_EMOJI[v.stadium.sport]} {v.stadium.name}
-                </span>
-                <span className="text-xs text-white/50">{v.congest ?? ""}</span>
+            <p className="mt-2 font-display text-4xl leading-tight group-hover:underline sm:text-5xl">
+              {best.stadium.name}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {best.stadium.teams.map((t) => (
                 <span
-                  className={`led w-12 text-right text-2xl ${v.hasData ? GRADE_LED[v.cond.grade] : ""}`}
+                  key={t}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 py-1 pl-1 pr-3 text-sm backdrop-blur"
                 >
-                  {v.hasData ? v.cond.score : "--"}
+                  <TeamBadge name={t} size="sm" />
+                  {t}
                 </span>
-              </Link>
-            </li>
-          ))}
+              ))}
+            </div>
+            <p className="mt-4 text-sm opacity-95">
+              혼잡 {best.congest ?? "-"}, 체감 {best.feel ?? "-"}℃, 미세먼지{" "}
+              {pm10Level(best.pm10) ?? "측정 중"}
+            </p>
+          </div>
+          <ScoreCard v={best} />
+        </Link>
+      ) : (
+        <div className="rounded-2xl border border-line bg-white p-8 text-mute">
+          데이터를 모으는 중이에요. 잠시 뒤 다시 확인하세요.
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-line bg-white p-2">
+        <p className="px-3 pb-1 pt-2 text-sm font-semibold text-mute">
+          경기장 순위
+        </p>
+        <ol>
+          {sorted.map((v, i) => {
+            const g = GRADE_STYLE[v.cond.grade];
+            return (
+              <li key={v.stadium.id}>
+                <Link
+                  href={`/stadium/${v.stadium.id}`}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-paper"
+                >
+                  <span className="w-4 text-right font-display text-mute">
+                    {i + 1}
+                  </span>
+                  <span
+                    className="h-6 w-1.5 shrink-0 rounded-full"
+                    style={{ background: stripe(v.stadium.teams) }}
+                    aria-hidden
+                  />
+                  <span className="flex-1 truncate font-semibold">
+                    {v.stadium.name}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-xs font-bold ${CONGEST_STYLE[v.congest ?? ""] ?? ""}`}
+                  >
+                    {v.congest ?? ""}
+                  </span>
+                  <span
+                    className={`score-num w-10 text-right text-2xl ${v.hasData ? g.text : "text-mute"}`}
+                  >
+                    {v.hasData ? v.cond.score : "--"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ol>
+        <p className="px-3 pb-2 pt-1 text-[11px] text-mute">
+          혼잡·날씨·대기질로 매긴 점수예요. 15분마다 갱신, 누적{" "}
+          {total.toLocaleString()}건
+        </p>
       </div>
-      <p className="border-t border-white/10 px-6 py-2 text-xs text-white/45">
-        직관 컨디션 = 혼잡·날씨·대기질 점수 · 서울 실시간 도시데이터 15분마다
-        수집 · 누적 {total.toLocaleString()}건
-      </p>
     </section>
   );
 }
@@ -154,18 +186,7 @@ function StadiumCard({
               ))}
             </div>
           </div>
-          {v.hasData && (
-            <div className="scoreboard shrink-0 rounded-lg px-3 py-2 text-center">
-              <p
-                className={`led text-3xl leading-none ${GRADE_LED[v.cond.grade]}`}
-              >
-                {v.cond.score}
-              </p>
-              <p className="mt-1 text-[11px] font-semibold text-white/80">
-                {v.cond.grade}
-              </p>
-            </div>
-          )}
+          {v.hasData && <ScoreCard v={v} size="sm" />}
         </div>
 
         {v.hasData ? (
@@ -255,7 +276,7 @@ async function Overview() {
 
   return (
     <div className="space-y-10">
-      <Scoreboard sorted={sorted} total={total} />
+      <Hero sorted={sorted} total={total} />
 
       {todays.length > 0 && (
         <section className="rounded-xl border-2 border-flag/30 bg-white p-4">
@@ -334,7 +355,7 @@ export default function Home() {
         </div>
       </header>
       <Suspense
-        fallback={<div className="scoreboard h-80 animate-pulse rounded-xl" />}
+        fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}
       >
         <Overview />
       </Suspense>

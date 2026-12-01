@@ -8,7 +8,7 @@ import { collectIfStale } from "@/lib/collect";
 import CongestAlert from "@/components/CongestAlert";
 import Tabs from "@/components/Tabs";
 import TeamBadge from "@/components/TeamBadge";
-import { stripe } from "@/lib/teams";
+import { cheerBg } from "@/lib/teams";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
 import TransportMap from "@/components/TransportMap";
 import { getLiveCity } from "@/lib/live";
@@ -339,30 +339,25 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="space-y-5">
-      {/* 상단 요약: 전광판 */}
+      {/* 상단: 응원석 배너 (홈팀 색) */}
       <section
-        className="scoreboard overflow-hidden rounded-xl"
-        aria-label="직관 컨디션 전광판"
+        className="cheer overflow-hidden rounded-2xl"
+        style={{ background: cheerBg(s.teams) }}
+        aria-label="직관 컨디션"
       >
-        <div
-          className="h-2"
-          style={{ background: stripe(s.teams) }}
-          aria-hidden
-        />
-        <div className="flex flex-wrap items-end justify-between gap-6 p-6">
+        <div className="flex flex-wrap items-end justify-between gap-6 p-6 sm:p-8">
           <div className="min-w-0">
-            <p className="text-sm text-white/60">
-              {SPORT_EMOJI[s.sport]} {s.sport}, {s.indoor ? "실내" : "야외"},
-              데이터 구역 「{s.area}」
+            <p className="text-sm font-semibold opacity-90">
+              {SPORT_EMOJI[s.sport]} {s.sport}, {s.indoor ? "실내" : "야외"}
             </p>
-            <h1 className="mt-1 font-display text-4xl text-white sm:text-5xl">
+            <h1 className="mt-1 font-display text-4xl leading-tight sm:text-5xl">
               {s.name}
             </h1>
-            <div className="mt-3 flex flex-wrap gap-3">
+            <div className="mt-3 flex flex-wrap gap-2">
               {s.teams.map((t) => (
                 <span
                   key={t}
-                  className="inline-flex items-center gap-2 text-sm text-white/85"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 py-1 pl-1 pr-3 text-sm backdrop-blur"
                 >
                   <TeamBadge name={t} size="sm" />
                   {t}
@@ -371,43 +366,47 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             </div>
           </div>
           {v.hasData && (
-            <div className="sm:text-right">
-              <p className="text-xs text-white/60">직관 컨디션</p>
-              <p
-                className={`led text-7xl leading-none sm:text-8xl ${v.cond.grade === "최고" ? "led-green" : v.cond.grade === "비추" ? "led-red" : ""}`}
-              >
+            <div className="rounded-2xl bg-white px-6 py-4 text-center text-ink shadow-[0_8px_30px_rgb(0_0_0/0.18)]">
+              <p className="text-xs font-semibold text-mute">직관 컨디션</p>
+              <p className={`score-num mt-1 text-7xl sm:text-8xl ${g.text}`}>
                 {v.cond.score}
               </p>
-              <p className="mt-1 font-bold text-white">
+              <p className="mt-1 font-bold" style={{ textShadow: "none" }}>
                 {g.emoji} {v.cond.grade}
               </p>
             </div>
           )}
         </div>
         {v.hasData && (
-          <div className="grid border-t border-white/10 sm:grid-cols-3">
+          <div
+            className="grid gap-px bg-white/20 sm:grid-cols-3"
+            style={{ textShadow: "none" }}
+          >
             {v.cond.parts.map((pt) => (
               <div
                 key={pt.label}
-                className="flex items-center justify-between gap-3 border-white/10 px-6 py-3 sm:border-l sm:first:border-l-0"
+                className="flex items-center justify-between gap-3 bg-white/90 px-6 py-3 text-ink backdrop-blur"
               >
                 <div>
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold">
                     {pt.label}{" "}
-                    <span className="text-xs font-normal text-white/50">
+                    <span className="text-xs font-normal text-mute">
                       비중 {Math.round(pt.weight * 100)}%
                     </span>
                   </p>
-                  <p className="text-xs text-white/60">{pt.note}</p>
+                  <p className="text-xs text-mute">{pt.note}</p>
                 </div>
-                <span className="led text-3xl">{pt.score ?? "--"}</span>
+                <span className="score-num text-3xl">{pt.score ?? "--"}</span>
               </div>
             ))}
           </div>
         )}
-        <p className="border-t border-white/10 px-6 py-2 text-xs text-white/45">
-          인구 {v.ppltnTime ?? "-"}, 날씨 {v.weatherTime ?? "-"} 기준 (서울
-          실시간 도시데이터)
+        <p
+          className="bg-white/90 px-6 pb-2 text-[11px] text-mute"
+          style={{ textShadow: "none" }}
+        >
+          데이터 구역 「{s.area}」, 인구 {v.ppltnTime ?? "-"}, 날씨{" "}
+          {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
         </p>
       </section>
 
@@ -1312,9 +1311,7 @@ export default function StadiumPage({ params }: PageProps<"/stadium/[id]">) {
       </Link>
       <div className="mt-4">
         <Suspense
-          fallback={
-            <div className="scoreboard h-72 animate-pulse rounded-xl" />
-          }
+          fallback={<div className="h-72 animate-pulse rounded-2xl bg-white" />}
         >
           <Detail params={params} />
         </Suspense>

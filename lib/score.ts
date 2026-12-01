@@ -7,7 +7,7 @@ export type Grade = "최고" | "좋음" | "보통" | "비추";
 export const GRADE_STYLE: Record<Grade, { bg: string; text: string; pin: string; emoji: string }> = {
   최고: { bg: "bg-turf", text: "text-turf", pin: "#1e7b4c", emoji: "🔥" },
   좋음: { bg: "bg-seat", text: "text-seat", pin: "#2453d6", emoji: "👍" },
-  보통: { bg: "bg-[#b07a00]", text: "text-[#8a5f00]", pin: "#d99a00", emoji: "🙂" },
+  보통: { bg: "bg-[#c27c0e]", text: "text-[#c27c0e]", pin: "#e09a1a", emoji: "🙂" },
   비추: { bg: "bg-flag", text: "text-flag", pin: "#c8443a", emoji: "🥶" },
 };
 
