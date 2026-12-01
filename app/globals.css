@@ -1,25 +1,119 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+  오늘의 직관 — 디자인 토큰
+  경기장에서 가져온 색: 내야 흙/분필선의 밝은 회녹색 바탕, 잔디 초록, 관중석 파랑,
+  야간 전광판(짙은 초록 판 + 노란 LED)
+*/
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-paper: #eef3ef; /* 바탕: 분필선 회녹색 */
+  --color-ink: #13241b; /* 글자: 짙은 잔디 먹색 */
+  --color-turf: #1e7b4c; /* 잔디 초록 (좋은 상태, 주요 강조) */
+  --color-seat: #2453d6; /* 관중석 파랑 (링크, 선택) */
+  --color-board: #0f1f17; /* 전광판 판 */
+  --color-led: #ffc21a; /* 전광판 LED 노랑 */
+  --color-flag: #c8443a; /* 경고 깃발 빨강 */
+  --color-line: #cfdbd3; /* 구분선 */
+  --color-mute: #5c6f64; /* 보조 글자 */
+
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-display: "Black Han Sans", "Pretendard Variable", Pretendard, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Black Han Sans는 굵기가 하나뿐이라 가짜 굵게 처리를 막고, 대체 글꼴일 때만 굵게 */
+.font-display {
+  font-weight: 800;
+  font-synthesis: none;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  /* 한글은 단어 중간에서 줄바꿈하지 않기 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 전광판: LED 점 무늬가 비치는 짙은 판 */
+.scoreboard {
+  background-color: var(--color-board);
+  background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  color: #e8efe9;
+}
+
+/* LED 숫자: 노란 글자 + 은은한 번짐 */
+.led {
+  font-family: var(--font-display);
+  color: var(--color-led);
+  text-shadow:
+    0 0 6px rgb(255 194 26 / 0.55),
+    0 0 18px rgb(255 194 26 / 0.25);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.led-green {
+  color: #59f0a0;
+  text-shadow: 0 0 6px rgb(89 240 160 / 0.5), 0 0 16px rgb(89 240 160 / 0.2);
+}
+.led-red {
+  color: #ff7a6e;
+  text-shadow: 0 0 6px rgb(255 122 110 / 0.5), 0 0 16px rgb(255 122 110 / 0.2);
+}
+
+/* 입장권: 본권과 절취선 + 반원 홈 */
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.ticket-stub {
+  position: relative;
+  border-left: 2px dashed var(--color-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  padding: 0.75rem 0.9rem;
+}
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+}
+.ticket-stub::before {
+  top: -9px;
+  clip-path: inset(50% 0 0 0);
+}
+.ticket-stub::after {
+  bottom: -9px;
+  clip-path: inset(0 0 50% 0);
+}
+/* 흰 패널 안에 들어간 입장권은 홈 색을 패널 색에 맞춘다 */
+.on-white .ticket-stub::before,
+.on-white .ticket-stub::after {
+  background: #fff;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-seat);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

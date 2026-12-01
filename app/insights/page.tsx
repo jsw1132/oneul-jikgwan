@@ -23,9 +23,9 @@ const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-bold">{title}</h2>
-      {sub && <p className="mt-0.5 text-sm text-gray-500">{sub}</p>}
+    <section className="rounded-xl border border-line bg-white p-5 ">
+      <h2 className="font-display text-2xl">{title}</h2>
+      {sub && <p className="mt-0.5 text-sm text-mute">{sub}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -125,7 +125,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
 
   return (
     <div className="space-y-5">
-      <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+      <p className="rounded-xl bg-white border border-line px-4 py-3 text-sm">
         📦 지금까지 <b>{total.toLocaleString()}건</b>의 실시간 기록이 쌓였어요
         {since ? ` (${since.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" })}부터 15분마다)` : ""}. 기록이 쌓일수록
         아래 분석이 더 정확해져요.
@@ -139,7 +139,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
               key={s.id}
               href={`/insights?s=${s.id}`}
               scroll={false}
-              className={`rounded-full px-3 py-1 text-sm ${s.id === sel.id ? "bg-indigo-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
+              className={`rounded-full px-3 py-1 text-sm ${s.id === sel.id ? "bg-turf text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
             >
               {SPORT_EMOJI[s.sport]} {s.name}
             </Link>
@@ -153,8 +153,8 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                   <tr>
                     <th />
                     {Array.from({ length: 24 }, (_, h) => (
-                      <th key={h} className="w-6 font-normal text-gray-400">
-                        {h}
+                      <th key={h} className="w-6 whitespace-nowrap font-normal text-mute">
+                        {h % 3 === 0 ? h : ""}
                       </th>
                     ))}
                   </tr>
@@ -171,7 +171,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                             key={h}
                             title={c ? `${DOW[d]} ${h}시 평균 ${c.avg.toLocaleString()}명 (${c.n}건)` : "기록 없음"}
                             className="h-6 w-6 rounded"
-                            style={{ background: c ? `rgba(79,70,229,${0.08 + a * 0.85})` : "#f3f4f6" }}
+                            style={{ background: c ? `rgba(30,123,76,${0.08 + a * 0.85})` : "#f3f4f6" }}
                           />
                         );
                       })}
@@ -193,10 +193,10 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 </>
               )}
             </p>
-            <p className="mt-1 text-xs text-gray-400">데이터 구역 「{sel.area}」 · 회색 칸은 아직 기록이 없는 시간</p>
+            <p className="mt-1 text-xs text-mute">데이터 구역 「{sel.area}」 · 회색 칸은 아직 기록이 없는 시간</p>
           </>
         ) : (
-          <p className="text-sm text-gray-500">아직 기록이 없어요.</p>
+          <p className="text-sm text-mute">아직 기록이 없어요.</p>
         )}
       </Card>
 
@@ -205,7 +205,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
         {ranked.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-gray-500">
+              <thead className="text-left text-xs text-mute">
                 <tr>
                   <th className="py-2">순위</th>
                   <th>경기장</th>
@@ -239,10 +239,10 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-gray-400">잠실야구장·잠실학생체육관은 같은 데이터 구역이라 인구는 같고, 실내·야외 차이로 컨디션만 달라요.</p>
+            <p className="mt-2 text-xs text-mute">잠실야구장·잠실학생체육관은 같은 데이터 구역이라 인구는 같고, 실내·야외 차이로 컨디션만 달라요.</p>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">아직 기록이 없어요.</p>
+          <p className="text-sm text-mute">아직 기록이 없어요.</p>
         )}
       </Card>
 
@@ -262,24 +262,24 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 <p className="text-sm font-semibold">기온 구간별 평균</p>
                 <div className="mt-2 grid grid-cols-4 gap-2 text-center">
                   {tempBuckets.map((b) => (
-                    <div key={b.label} className="rounded-lg bg-gray-50 p-2">
-                      <p className="text-xs text-gray-500">{b.label}</p>
+                    <div key={b.label} className="rounded-lg bg-paper p-2">
+                      <p className="text-xs text-mute">{b.label}</p>
                       <p className="text-lg font-bold">{b.mean !== null ? `${b.mean}배` : "-"}</p>
-                      <p className="text-[10px] text-gray-400">{b.n}건</p>
+                      <p className="text-[10px] text-mute">{b.n}건</p>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center">
                 <div className="rounded-lg bg-sky-50 p-3">
-                  <p className="text-xs text-gray-500">☔ 비·눈 올 때</p>
+                  <p className="text-xs text-mute">☔ 비·눈 올 때</p>
                   <p className="text-xl font-bold">{meanOf(rain) !== null ? `${meanOf(rain)}배` : "기록 없음"}</p>
-                  <p className="text-[10px] text-gray-400">{rain.length}건</p>
+                  <p className="text-[10px] text-mute">{rain.length}건</p>
                 </div>
                 <div className="rounded-lg bg-amber-50 p-3">
-                  <p className="text-xs text-gray-500">☀️ 맑거나 흐릴 때</p>
+                  <p className="text-xs text-mute">☀️ 맑거나 흐릴 때</p>
                   <p className="text-xl font-bold">{meanOf(dry) !== null ? `${meanOf(dry)}배` : "-"}</p>
-                  <p className="text-[10px] text-gray-400">{dry.length}건</p>
+                  <p className="text-[10px] text-mute">{dry.length}건</p>
                 </div>
               </div>
               <p className="text-sm text-gray-700">
@@ -288,7 +288,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
             </div>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">분석하려면 기록이 조금 더 필요해요 (지금 {weather.length}건).</p>
+          <p className="text-sm text-mute">분석하려면 기록이 조금 더 필요해요 (지금 {weather.length}건).</p>
         )}
       </Card>
 
@@ -301,7 +301,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 data={done.map((c) => ({ x: c.big_index, y: c.ratio! }))}
                 xLabel="빅매치 지수"
                 yLabel="실제 몰림(배)"
-                color="#e11d48"
+                color="#c8443a"
               />
               <p className="text-sm text-gray-700">
                 상관계수 <b>{rGame ?? "-"}</b> ({done.length}경기){rGame !== null && rGame >= 0.3 ? " → 지수가 높을수록 실제로 더 몰렸어요 ✅" : ""}
@@ -310,16 +310,16 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-2 text-center">
                 {byLevel.map((b) => (
-                  <div key={b.label} className="rounded-lg bg-gray-50 p-2">
-                    <p className="text-xs text-gray-500">{b.label}</p>
+                  <div key={b.label} className="rounded-lg bg-paper p-2">
+                    <p className="text-xs text-mute">{b.label}</p>
                     <p className="text-lg font-bold">{b.mean !== null ? `${b.mean}배` : "-"}</p>
-                    <p className="text-[10px] text-gray-400">{b.n}경기</p>
+                    <p className="text-[10px] text-mute">{b.n}경기</p>
                   </div>
                 ))}
               </div>
               <ul className="max-h-56 space-y-1 overflow-y-auto text-sm">
                 {done.map((c) => (
-                  <li key={c.id} className="flex justify-between gap-2 rounded bg-gray-50 px-2 py-1">
+                  <li key={c.id} className="flex justify-between gap-2 rounded bg-paper px-2 py-1">
                     <span>
                       {new Date(c.starts_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })} {c.home} vs{" "}
                       {c.away}
@@ -353,13 +353,13 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
 export default function InsightsPage({ searchParams }: PageProps<"/insights">) {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-gray-500 hover:underline">
-        ← 전체 경기장
+      <Link href="/" className="font-display text-xl text-ink hover:text-turf">
+        오늘의 직관
       </Link>
-      <h1 className="mt-2 text-3xl font-extrabold">📊 직관 인사이트</h1>
+      <h1 className="mt-2 font-display text-4xl">직관 인사이트</h1>
       <p className="mt-1 text-gray-600">15분마다 모은 서울 실시간 도시데이터 기록으로 찾은 패턴</p>
       <div className="mt-6">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-gray-100" />}>
           <Insights sp={searchParams} />
         </Suspense>
       </div>

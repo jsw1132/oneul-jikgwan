@@ -1,4 +1,4 @@
-// 경기 일정 · 빅매치 지수 표시 블록 (서버 컴포넌트)
+// 경기 일정 · 빅매치 지수 표시 블록 (서버 컴포넌트) — 입장권 모양
 
 import Link from "next/link";
 import { dday, gameLabel, hm, type GamePlan } from "@/lib/games";
@@ -6,15 +6,15 @@ import { STADIUMS } from "@/lib/stadiums";
 import { SPORT_EMOJI } from "@/lib/view";
 
 export const LEVEL_STYLE: Record<string, string> = {
-  빅매치: "bg-rose-600 text-white",
-  주목: "bg-amber-400 text-gray-900",
-  보통: "bg-gray-200 text-gray-700",
+  빅매치: "bg-flag text-white",
+  주목: "bg-led text-ink",
+  보통: "bg-paper text-mute border border-line",
 };
 
 export function BigBadge({ p, size = "sm" }: { p: GamePlan; size?: "sm" | "lg" }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full font-bold ${LEVEL_STYLE[p.big.level]} ${
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full font-bold ${LEVEL_STYLE[p.big.level]} ${
         size === "lg" ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-xs"
       }`}
     >
@@ -23,40 +23,59 @@ export function BigBadge({ p, size = "sm" }: { p: GamePlan; size?: "sm" | "lg" }
   );
 }
 
-/** 메인 화면: 다가오는 경기 목록 */
-export function UpcomingList({ plans, now }: { plans: GamePlan[]; now: number }) {
-  if (!plans.length) return <p className="text-sm text-gray-500">등록된 다가오는 경기가 없어요.</p>;
-  return (
-    <ul className="divide-y divide-gray-100">
-      {plans.map((p) => {
-        const s = STADIUMS.find((x) => x.id === p.game.stadiumId)!;
-        const d = dday(p, now);
-        return (
-          <li key={p.game.id}>
-            <Link href={`/stadium/${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:bg-gray-50">
-              <span
-                className={`w-14 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs font-bold ${
-                  d === "오늘" || d === "경기 중" ? "bg-indigo-600 text-white" : "bg-gray-100 text-gray-700"
-                }`}
-              >
-                {d}
-              </span>
-              <span className="w-32 shrink-0 text-sm text-gray-500">{gameLabel(p.game)}</span>
-              <span className="min-w-0 flex-1 text-sm font-semibold">
-                {SPORT_EMOJI[s.sport]} {p.game.home} <span className="text-gray-400">vs</span> {p.game.away}
-                <span className="ml-2 text-xs font-normal text-gray-500">{s.name}</span>
-                {p.game.away.includes("승자") && <span className="ml-2 text-xs font-normal text-amber-700">· 조건부</span>}
-              </span>
-              <BigBadge p={p} />
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+const STUB_NUM: Record<string, string> = { 빅매치: "text-flag", 주목: "text-[#a87400]", 보통: "text-mute" };
+
+/** 입장권 한 장: 본권(일시·대진·장소) | 절취선 | 반권(빅매치 지수) */
+export function GameTicket({ p, now, href = true }: { p: GamePlan; now: number; href?: boolean }) {
+  const s = STADIUMS.find((x) => x.id === p.game.stadiumId)!;
+  const d = dday(p, now);
+  const soon = d === "오늘" || d === "경기 중" || d === "내일";
+  const body = (
+    <div className="ticket h-full transition-colors hover:border-turf">
+      <div className="min-w-0 p-4">
+        <p className="flex flex-wrap items-center gap-2 text-xs text-mute">
+          <span className={`rounded px-1.5 py-0.5 font-bold ${soon ? "bg-turf text-white" : "bg-paper text-ink"}`}>{d}</span>
+          <span>{gameLabel(p.game)}</span>
+          <span>{p.game.league}</span>
+        </p>
+        <p className="mt-2 font-display text-xl leading-tight">
+          {SPORT_EMOJI[s.sport]} {p.game.home} <span className="text-mute">vs</span> {p.game.away}
+        </p>
+        <p className="mt-1 text-xs text-mute">
+          {s.name}
+          {p.game.away.includes("승자") && <span className="ml-1 text-[#a87400]">(상대 미정, 조건부 경기)</span>}
+        </p>
+      </div>
+      <div className="ticket-stub">
+        <span className={`font-display text-3xl leading-none ${STUB_NUM[p.big.level]}`}>{p.big.index}</span>
+        <span className="mt-1 text-[11px] font-semibold text-mute">
+          {p.big.emoji} {p.big.level}
+        </span>
+      </div>
+    </div>
+  );
+  return href ? (
+    <Link href={`/stadium/${s.id}`} className="block">
+      {body}
+    </Link>
+  ) : (
+    body
   );
 }
 
-/** 상세 화면: 다음 경기 카드 (빅매치 지수 + 예측) */
+/** 경기장 상세: 이후 홈 경기 목록 (입장권 묶음) */
+export function UpcomingList({ plans, now }: { plans: GamePlan[]; now: number }) {
+  if (!plans.length) return <p className="text-sm text-mute">등록된 다가오는 경기가 없어요.</p>;
+  return (
+    <div className="on-white grid gap-3 md:grid-cols-2">
+      {plans.map((p) => (
+        <GameTicket key={p.game.id} p={p} now={now} href={false} />
+      ))}
+    </div>
+  );
+}
+
+/** 상세 화면: 다음 경기 (큰 입장권 + 빅매치 지수 + 예측) */
 export function NextGameCard({
   p,
   now,
@@ -72,44 +91,45 @@ export function NextGameCard({
 }) {
   const d = dday(p, now);
   const arrive = new Date(p.start.getTime() - p.arriveBefore * 60_000);
+  const barColor = p.big.level === "빅매치" ? "bg-flag" : p.big.level === "주목" ? "bg-led" : "bg-mute";
   return (
-    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-indigo-700">
-            {d} · {gameLabel(p.game)} · {p.game.league}
+    <div className="on-white space-y-4">
+      <div className="ticket">
+        <div className="min-w-0 p-5">
+          <p className="text-sm text-mute">
+            <b className="mr-2 rounded bg-turf px-1.5 py-0.5 text-white">{d}</b>
+            {gameLabel(p.game)}, {p.game.league}
           </p>
-          <p className="mt-1 text-2xl font-extrabold">
-            {p.game.home} <span className="text-gray-400">vs</span> {p.game.away}
+          <p className="mt-2 font-display text-3xl leading-tight">
+            {p.game.home} <span className="text-mute">vs</span> {p.game.away}
           </p>
           {p.game.tags?.length ? (
-            <p className="mt-1 flex flex-wrap gap-1">
+            <p className="mt-2 flex flex-wrap gap-1">
               {p.game.tags.map((t) => (
-                <span key={t} className="rounded bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-700">
+                <span key={t} className="rounded bg-flag/10 px-1.5 py-0.5 text-xs font-semibold text-flag">
                   #{t}
                 </span>
               ))}
             </p>
           ) : null}
         </div>
-        <div className="text-center">
-          <p className="text-xs text-gray-500">빅매치 지수</p>
-          <p className="text-4xl font-extrabold leading-tight">{p.big.index}</p>
-          <BigBadge p={p} />
+        <div className="ticket-stub px-5">
+          <span className="text-[11px] text-mute">빅매치 지수</span>
+          <span className={`font-display text-5xl leading-none ${STUB_NUM[p.big.level]}`}>{p.big.index}</span>
+          <span className="mt-1 text-xs font-semibold">
+            {p.big.emoji} {p.big.level}
+          </span>
         </div>
       </div>
 
       {/* 지수 구성 */}
-      <div className="mt-3">
-        <div className="h-2 overflow-hidden rounded-full bg-gray-200">
-          <div
-            className={`h-full ${p.big.level === "빅매치" ? "bg-rose-500" : p.big.level === "주목" ? "bg-amber-400" : "bg-gray-400"}`}
-            style={{ width: `${p.big.index}%` }}
-          />
+      <div>
+        <div className="h-2 overflow-hidden rounded-full bg-paper">
+          <div className={`h-full ${barColor}`} style={{ width: `${p.big.index}%` }} />
         </div>
         <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {p.big.factors.map((f) => (
-            <span key={f.label} className="rounded-full border border-gray-200 bg-white px-2 py-0.5">
+            <span key={f.label} className="rounded-full border border-line bg-white px-2 py-0.5">
               {f.label} <b>+{f.points}</b>
             </span>
           ))}
@@ -117,37 +137,27 @@ export function NextGameCard({
       </div>
 
       {/* 예측 */}
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl bg-white p-3 shadow-sm">
-          <p className="text-xs text-gray-500">예상 관중</p>
-          <p className="mt-1 text-lg font-bold">
-            {p.crowd ? `${p.crowd.min.toLocaleString()}~${p.crowd.max.toLocaleString()}명` : "-"}
-          </p>
-          {p.crowd && <p className="text-xs text-gray-500">좌석 약 {p.crowd.fill}% 예상</p>}
-        </div>
-        <div className="rounded-xl bg-white p-3 shadow-sm">
-          <p className="text-xs text-gray-500">추천 도착</p>
-          <p className="mt-1 text-lg font-bold">{hm(arrive)}까지</p>
-          <p className="text-xs text-gray-500">경기 {p.arriveBefore}분 전</p>
-        </div>
-        <div className="rounded-xl bg-white p-3 shadow-sm">
-          <p className="text-xs text-gray-500">입장 러시</p>
-          <p className="mt-1 text-lg font-bold">
-            {hm(p.entryRush.from)}~{hm(p.entryRush.to)}
-          </p>
-          <p className="text-xs text-gray-500">이때 역·출입구가 가장 붐벼요</p>
-        </div>
-        <div className="rounded-xl bg-white p-3 shadow-sm">
-          <p className="text-xs text-gray-500">퇴장 러시 (예상 종료 {hm(p.end)})</p>
-          <p className="mt-1 text-lg font-bold">
-            {hm(p.exitRush.from)}~{hm(p.exitRush.to)}
-          </p>
-          <p className="text-xs text-gray-500">조금 기다렸다 나가면 덜 붐벼요</p>
-        </div>
-      </div>
+      <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            k: "예상 관중",
+            v: p.crowd ? `${p.crowd.min.toLocaleString()}~${p.crowd.max.toLocaleString()}명` : "-",
+            n: p.crowd ? `좌석의 약 ${p.crowd.fill}%` : "",
+          },
+          { k: "추천 도착", v: `${hm(arrive)}까지`, n: `경기 ${p.arriveBefore}분 전` },
+          { k: "입장 러시", v: `${hm(p.entryRush.from)}~${hm(p.entryRush.to)}`, n: "역과 출입구가 가장 붐벼요" },
+          { k: `퇴장 러시 (종료 ${hm(p.end)} 예상)`, v: `${hm(p.exitRush.from)}~${hm(p.exitRush.to)}`, n: "조금 기다렸다 나가면 덜 붐벼요" },
+        ].map((x) => (
+          <div key={x.k} className="rounded-lg bg-paper p-3">
+            <dt className="text-xs text-mute">{x.k}</dt>
+            <dd className="mt-1 font-display text-xl">{x.v}</dd>
+            <dd className="text-xs text-mute">{x.n}</dd>
+          </div>
+        ))}
+      </dl>
 
       {(crowdForecast || weatherAt) && (
-        <p className="mt-3 text-sm text-gray-700">
+        <p className="text-sm">
           📡 경기 시간대 서울시 실시간 예측:
           {crowdForecast && (
             <>
@@ -157,15 +167,15 @@ export function NextGameCard({
           )}
           {weatherAt && (
             <>
-              {crowdForecast ? " ·" : ""} {weatherAt.sky ?? ""} {weatherAt.temp ?? "-"}℃
-              {!indoor && weatherAt.rainChance !== null && ` · 강수확률 ${weatherAt.rainChance}%`}
+              {crowdForecast ? "," : ""} {weatherAt.sky ?? ""} {weatherAt.temp ?? "-"}℃
+              {!indoor && weatherAt.rainChance !== null && `, 강수확률 ${weatherAt.rainChance}%`}
             </>
           )}
         </p>
       )}
 
       {p.tips.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm text-gray-700">
+        <ul className="space-y-1 text-sm">
           {p.tips.map((t) => (
             <li key={t}>💡 {t}</li>
           ))}

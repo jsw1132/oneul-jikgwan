@@ -142,7 +142,7 @@ export default function CongestAlert({
               lastMatch.current = null;
               save(key, { rule: r.id, arrive: withArrive, on });
             }}
-            className={`rounded-full border px-3 py-1.5 text-sm ${rule === r.id ? "border-indigo-600 bg-indigo-600 text-white" : "border-gray-200 bg-white hover:bg-gray-50"}`}
+            className={`rounded-full border px-3 py-1.5 text-sm ${rule === r.id ? "border-indigo-600 bg-turf text-white" : "border-line bg-white hover:bg-paper"}`}
           >
             {r.label}
           </button>
@@ -165,7 +165,7 @@ export default function CongestAlert({
         <button
           type="button"
           onClick={toggle}
-          className={`rounded-xl px-4 py-2 text-sm font-bold ${on ? "bg-gray-800 text-white" : "bg-indigo-600 text-white hover:bg-indigo-700"}`}
+          className={`rounded-xl px-4 py-2 text-sm font-bold ${on ? "bg-gray-800 text-white" : "bg-turf text-white hover:bg-indigo-700"}`}
         >
           {on ? "🔕 알림 끄기" : "🔔 알림 켜기"}
         </button>
@@ -175,7 +175,7 @@ export default function CongestAlert({
         </span>
       </div>
       {perm === "denied" && <p className="text-xs text-red-600">브라우저 알림이 차단돼 있어요. 화면 배너로만 알려드려요.</p>}
-      {perm === "unsupported" && <p className="text-xs text-gray-500">이 브라우저는 알림을 지원하지 않아 화면 배너로 알려드려요.</p>}
+      {perm === "unsupported" && <p className="text-xs text-mute">이 브라우저는 알림을 지원하지 않아 화면 배너로 알려드려요.</p>}
       {banner && (
         <p className="rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900">
           🔔 {banner}
@@ -184,7 +184,7 @@ export default function CongestAlert({
           </button>
         </p>
       )}
-      <p className="text-xs text-gray-400">이 페이지를 열어둔 동안 서울 실시간 데이터(15분마다 갱신)를 확인해서 알려드려요. 설정은 이 브라우저에 저장돼요.</p>
+      <p className="text-xs text-mute">이 페이지를 열어둔 동안 서울 실시간 데이터(15분마다 갱신)를 확인해서 알려드려요. 설정은 이 브라우저에 저장돼요.</p>
     </div>
   );
 }

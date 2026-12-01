@@ -1,13 +1,13 @@
-// 메인: 오늘의 직관 - 지도 + 경기장 카드
+// 메인: 오늘의 직관 — 전광판(지금 컨디션) + 입장권(다가오는 경기) + 지도 + 경기장
 
 import Link from "next/link";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
 import { collectIfStale } from "@/lib/collect";
-import { BigBadge, UpcomingList } from "@/components/GameBlocks";
+import { BigBadge, GameTicket } from "@/components/GameBlocks";
 import StadiumMap from "@/components/StadiumMap";
-import { currentTime, dday, gameLabel, upcomingGames, type GamePlan } from "@/lib/games";
 import { getCollectStats, getLatestSummary } from "@/lib/data";
+import { currentTime, dday, gameLabel, upcomingGames, type GamePlan } from "@/lib/games";
 import { CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
 import { buildView, seoulAirAverage, SPORT_EMOJI, type StadiumView } from "@/lib/view";
@@ -21,75 +21,124 @@ function kstNow() {
   });
 }
 
+const GRADE_LED: Record<string, string> = { 최고: "led-green", 좋음: "", 보통: "", 비추: "led-red" };
+
+/** 전광판: 지금 가장 좋은 곳 + 6개 경기장 순위표 */
+function Scoreboard({ sorted, total }: { sorted: StadiumView[]; total: number }) {
+  const best = sorted.find((v) => v.hasData);
+  return (
+    <section className="scoreboard overflow-hidden rounded-xl" aria-label="지금 직관 컨디션 전광판">
+      <div className="grid md:grid-cols-[1.1fr_1fr]">
+        <div className="border-b border-white/10 p-6 md:border-b-0 md:border-r">
+          <p className="text-sm text-white/60">지금 가장 직관하기 좋은 곳</p>
+          {best ? (
+            <Link href={`/stadium/${best.stadium.id}`} className="group mt-2 block">
+              <p className="font-display text-3xl text-white group-hover:underline sm:text-4xl">
+                {SPORT_EMOJI[best.stadium.sport]} {best.stadium.name}
+              </p>
+              <div className="mt-3 flex items-end gap-4">
+                <span className={`led text-7xl leading-none sm:text-8xl ${GRADE_LED[best.cond.grade]}`}>{best.cond.score}</span>
+                <span className="pb-2 text-lg font-bold text-white">
+                  {GRADE_STYLE[best.cond.grade].emoji} {best.cond.grade}
+                </span>
+              </div>
+              <p className="mt-3 text-sm text-white/70">{best.cond.parts.map((p) => `${p.label} ${p.note}`).join(" / ")}</p>
+            </Link>
+          ) : (
+            <p className="mt-2 text-white/70">데이터를 모으는 중이에요. 잠시 뒤 다시 확인하세요.</p>
+          )}
+        </div>
+        <ol className="divide-y divide-white/10 px-2 py-2">
+          {sorted.map((v, i) => (
+            <li key={v.stadium.id}>
+              <Link href={`/stadium/${v.stadium.id}`} className="flex items-center gap-3 rounded px-3 py-2.5 hover:bg-white/5">
+                <span className="w-5 text-right font-display text-white/40">{i + 1}</span>
+                <span className="flex-1 truncate text-white">
+                  {SPORT_EMOJI[v.stadium.sport]} {v.stadium.name}
+                </span>
+                <span className="text-xs text-white/50">{v.congest ?? ""}</span>
+                <span className={`led w-12 text-right text-2xl ${v.hasData ? GRADE_LED[v.cond.grade] : ""}`}>
+                  {v.hasData ? v.cond.score : "--"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <p className="border-t border-white/10 px-6 py-2 text-xs text-white/45">
+        직관 컨디션 = 혼잡·날씨·대기질 점수 · 서울 실시간 도시데이터 15분마다 수집 · 누적 {total.toLocaleString()}건
+      </p>
+    </section>
+  );
+}
+
 function StadiumCard({ v, next, now }: { v: StadiumView; next?: GamePlan; now: number }) {
   const s = v.stadium;
   const g = GRADE_STYLE[v.cond.grade];
   return (
     <Link
       href={`/stadium/${s.id}`}
-      className="group block rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-turf"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-gray-500">
-            {SPORT_EMOJI[s.sport]} {s.sport} · {s.indoor ? "실내" : "야외"}
+        <div className="min-w-0">
+          <p className="text-sm text-mute">
+            {SPORT_EMOJI[s.sport]} {s.sport}, {s.indoor ? "실내" : "야외"}
           </p>
-          <h3 className="mt-0.5 text-lg font-bold group-hover:underline">{s.name}</h3>
-          <p className="text-xs text-gray-500">{s.teams.join(" · ")}</p>
+          <h3 className="mt-0.5 font-display text-2xl group-hover:underline">{s.name}</h3>
+          <p className="truncate text-xs text-mute">{s.teams.join(", ")}</p>
         </div>
         {v.hasData && (
-          <div className={`shrink-0 rounded-xl px-3 py-2 text-center text-white ${g.bg}`}>
-            <p className="text-2xl font-extrabold leading-none">{v.cond.score}</p>
-            <p className="mt-1 text-xs font-semibold">
-              {g.emoji} {v.cond.grade}
-            </p>
+          <div className="scoreboard shrink-0 rounded-lg px-3 py-2 text-center">
+            <p className={`led text-3xl leading-none ${GRADE_LED[v.cond.grade]}`}>{v.cond.score}</p>
+            <p className="mt-1 text-[11px] font-semibold text-white/80">{v.cond.grade}</p>
           </div>
         )}
       </div>
 
       {v.hasData ? (
         <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-          <div className="rounded-lg bg-gray-50 p-2">
-            <dt className="text-xs text-gray-500">혼잡도</dt>
+          <div className="rounded-lg bg-paper p-2">
+            <dt className="text-xs text-mute">혼잡도</dt>
             <dd className="mt-1">
-              <span className={`rounded px-1.5 py-0.5 text-xs font-bold ${CONGEST_STYLE[v.congest ?? ""] ?? ""}`}>
-                {v.congest ?? "-"}
-              </span>
+              <span className={`rounded px-1.5 py-0.5 text-xs font-bold ${CONGEST_STYLE[v.congest ?? ""] ?? ""}`}>{v.congest ?? "-"}</span>
             </dd>
           </div>
-          <div className="rounded-lg bg-gray-50 p-2">
-            <dt className="text-xs text-gray-500">체감온도</dt>
+          <div className="rounded-lg bg-paper p-2">
+            <dt className="text-xs text-mute">체감온도</dt>
             <dd className="mt-1 font-semibold">{v.feel ?? "-"}℃</dd>
           </div>
-          <div className="rounded-lg bg-gray-50 p-2">
-            <dt className="text-xs text-gray-500">미세 / 초미세</dt>
+          <div className="rounded-lg bg-paper p-2">
+            <dt className="text-xs text-mute">미세/초미세</dt>
             <dd className="mt-1 text-xs font-semibold">
-              {v.pm10 === null && v.pm25 === null ? "측정 중" : `${pm10Level(v.pm10) ?? "-"} / ${pm25Level(v.pm25) ?? "-"}${v.airFallback ? "*" : ""}`}
+              {v.pm10 === null && v.pm25 === null ? "측정 중" : `${pm10Level(v.pm10) ?? "-"}/${pm25Level(v.pm25) ?? "-"}${v.airFallback ? "*" : ""}`}
             </dd>
           </div>
         </dl>
       ) : (
-        <p className="mt-4 text-sm text-gray-400">데이터 수집 대기 중</p>
+        <p className="mt-4 text-sm text-mute">데이터 수집 대기 중</p>
       )}
 
-      <p className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-600">
-        {next ? (
-          <>
-            <span>
-              📅 {dday(next, now)} · {gameLabel(next.game)} {next.game.home} vs {next.game.away}
-            </span>
-            <BigBadge p={next} />
-          </>
-        ) : (
-          <span className="text-gray-400">📅 예정된 홈 경기 없음 (비시즌)</span>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-xs">
+          {next ? (
+            <>
+              <span className="min-w-0 truncate">
+                <b className="mr-1">{dday(next, now)}</b>
+                {next.game.home} vs {next.game.away}
+              </span>
+              <BigBadge p={next} />
+            </>
+          ) : (
+            <span className="text-mute">비시즌이라 예정된 홈 경기가 없어요</span>
+          )}
+        </div>
+        {v.rain && (
+          <p className="mt-2 text-xs text-mute">
+            ☂️ 저녁 {v.rain.from}~{v.rain.to}시 우천 위험 <b className={g.text}>{v.rain.level}</b> (최대 {v.rain.max}%)
+          </p>
         )}
-      </p>
-
-      {v.rain && (
-        <p className="mt-3 text-xs text-gray-600">
-          ☂️ 저녁({v.rain.from}~{v.rain.to}시) 우천 위험 <b>{v.rain.level}</b> · 최대 강수확률 {v.rain.max}%
-        </p>
-      )}
+      </div>
     </Link>
   );
 }
@@ -116,7 +165,6 @@ async function Overview() {
   const upcoming = upcomingGames({ limit: 6, now });
   const nextOf = (id: string) => upcoming.find((p) => p.game.stadiumId === id) ?? upcomingGames({ stadiumId: id, limit: 1, now })[0];
   const todays = upcoming.filter((p) => ["오늘", "경기 중"].includes(dday(p, now)));
-  const best = sorted.find((v) => v.hasData);
 
   const pins = views.map((v) => ({
     id: v.stadium.id,
@@ -130,88 +178,80 @@ async function Overview() {
   }));
 
   return (
-    <>
-      {best && (
-        <section className="rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-500 p-5 text-white shadow">
-          <p className="text-sm opacity-90">지금 가장 직관하기 좋은 곳</p>
-          <p className="mt-1 text-2xl font-extrabold">
-            {SPORT_EMOJI[best.stadium.sport]} {best.stadium.name} · {best.cond.score}점{" "}
-            {GRADE_STYLE[best.cond.grade].emoji}
-          </p>
-          <p className="mt-1 text-sm opacity-90">
-            {best.cond.parts.map((p) => `${p.label} ${p.note}`).join(" · ")}
-          </p>
-        </section>
-      )}
+    <div className="space-y-10">
+      <Scoreboard sorted={sorted} total={total} />
 
       {todays.length > 0 && (
-        <section className="mt-4 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4">
-          <p className="text-sm font-bold text-rose-700">🎟️ 오늘 서울 경기</p>
+        <section className="rounded-xl border-2 border-flag/30 bg-white p-4">
+          <p className="font-display text-xl text-flag">🎟️ 오늘 서울 경기</p>
           {todays.map((p) => (
             <p key={p.game.id} className="mt-1 text-sm">
-              {gameLabel(p.game)} · {p.game.home} vs {p.game.away} <BigBadge p={p} />
+              {gameLabel(p.game)} {p.game.home} vs {p.game.away} <BigBadge p={p} />
             </p>
           ))}
         </section>
       )}
 
-      <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="flex items-end justify-between">
-          <h2 className="text-lg font-bold">📅 다가오는 서울 경기</h2>
-          <p className="text-xs text-gray-500">🔥 빅매치 지수 = 요일·라이벌·순위·특별 매치로 계산</p>
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 className="font-display text-2xl">다가오는 서울 경기</h2>
+          <p className="text-xs text-mute">빅매치 지수: 요일, 라이벌전, 순위, 특별 매치로 계산</p>
         </div>
-        <div className="mt-2">
-          <UpcomingList plans={upcoming} now={now} />
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {upcoming.map((p) => (
+            <GameTicket key={p.game.id} p={p} now={now} />
+          ))}
         </div>
       </section>
 
-      <section className="mt-6 h-80 overflow-hidden rounded-2xl border border-gray-200 sm:h-96">
-        <StadiumMap pins={pins} />
-      </section>
-      <p className="mt-2 text-xs text-gray-500">핀 숫자 = 직관 컨디션 점수 · 핀을 누르면 상세 페이지로 이동해요</p>
-
-      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sorted.map((v) => (
-          <StadiumCard key={v.stadium.id} v={v} next={nextOf(v.stadium.id)} now={now} />
-        ))}
+      <section>
+        <h2 className="font-display text-2xl">경기장 지도</h2>
+        <div className="mt-4 h-80 overflow-hidden rounded-xl border border-line sm:h-96">
+          <StadiumMap pins={pins} />
+        </div>
+        <p className="mt-2 text-xs text-mute">핀 숫자는 직관 컨디션 점수예요. 핀을 누르면 경기장 상세로 이동해요.</p>
       </section>
 
-      <p className="mt-6 text-xs text-gray-400">
-        서울 실시간 도시데이터를 15분마다 수집해요 · 지금까지 {total.toLocaleString()}건 저장
-      </p>
-    </>
+      <section>
+        <h2 className="font-display text-2xl">경기장별 지금 상태</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {sorted.map((v) => (
+            <StadiumCard key={v.stadium.id} v={v} next={nextOf(v.stadium.id)} now={now} />
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
 export default function Home() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <header className="flex flex-wrap items-end justify-between gap-2">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">⚾⚽🏀🏐 오늘의 직관</h1>
-          <p className="mt-1 text-gray-600">
-            서울 실시간 도시데이터로 보는 경기장 직관 컨디션
-          </p>
+          <h1 className="font-display text-4xl tracking-tight sm:text-5xl">오늘의 직관</h1>
+          <p className="mt-1 text-mute">서울 야구·축구·농구·배구 경기장, 지금 가도 좋을까?</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/insights" className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
-            📊 인사이트
-          </Link>
           <Suspense fallback={null}>
             <Today />
           </Suspense>
+          <Link
+            href="/insights"
+            className="rounded-full border border-seat px-3.5 py-1.5 text-sm font-semibold text-seat hover:bg-seat hover:text-white"
+          >
+            📊 인사이트
+          </Link>
         </div>
       </header>
-      <div className="mt-6">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
-          <Overview />
-        </Suspense>
-      </div>
+      <Suspense fallback={<div className="scoreboard h-80 animate-pulse rounded-xl" />}>
+        <Overview />
+      </Suspense>
     </main>
   );
 }
 
 async function Today() {
   await connection();
-  return <p className="text-sm font-semibold text-gray-500">{kstNow()}</p>;
+  return <p className="text-sm font-semibold text-mute">{kstNow()}</p>;
 }

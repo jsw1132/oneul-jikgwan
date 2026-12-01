@@ -17,7 +17,7 @@ export function ScatterPlot({
   data,
   xLabel,
   yLabel,
-  color = "#6366f1",
+  color = "#1e7b4c",
   refY = 1,
 }: {
   data: XY[];

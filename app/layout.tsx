@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+// 제목·전광판 숫자용 굵은 한글 서체 (경기장 안내판 느낌). 패키지로 넣어 외부 폰트 서버에 의존하지 않음
+import "@fontsource/black-han-sans/400.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

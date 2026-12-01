@@ -5,10 +5,10 @@ import { num, type CityData } from "./seoul";
 export type Grade = "최고" | "좋음" | "보통" | "비추";
 
 export const GRADE_STYLE: Record<Grade, { bg: string; text: string; pin: string; emoji: string }> = {
-  최고: { bg: "bg-emerald-500", text: "text-emerald-700", pin: "#10b981", emoji: "🔥" },
-  좋음: { bg: "bg-sky-500", text: "text-sky-700", pin: "#0ea5e9", emoji: "👍" },
-  보통: { bg: "bg-amber-500", text: "text-amber-700", pin: "#f59e0b", emoji: "🙂" },
-  비추: { bg: "bg-rose-500", text: "text-rose-700", pin: "#f43f5e", emoji: "🥶" },
+  최고: { bg: "bg-turf", text: "text-turf", pin: "#1e7b4c", emoji: "🔥" },
+  좋음: { bg: "bg-seat", text: "text-seat", pin: "#2453d6", emoji: "👍" },
+  보통: { bg: "bg-[#b07a00]", text: "text-[#8a5f00]", pin: "#d99a00", emoji: "🙂" },
+  비추: { bg: "bg-flag", text: "text-flag", pin: "#c8443a", emoji: "🥶" },
 };
 
 export const CONGEST_STYLE: Record<string, string> = {

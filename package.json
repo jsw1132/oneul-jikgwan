@@ -1,5 +1,5 @@
 {
-  "name": "oneul-jikgwan",
+  "name": "oj",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource/black-han-sans": "^5.3.0",
     "leaflet": "^1.9.4",
     "next": "16.4.6",
     "postgres": "^4.2.0",

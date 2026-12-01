@@ -35,14 +35,14 @@ const kstHour = (d: Date) =>
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <div className="mt-3">{children}</div>
+    <section className="rounded-xl border border-line bg-white p-5 sm:p-6">
+      <h2 className="font-display text-2xl">{title}</h2>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
-function Bar({ label, value, color = "bg-indigo-500" }: { label: string; value: number | null; color?: string }) {
+function Bar({ label, value, color = "bg-turf" }: { label: string; value: number | null; color?: string }) {
   return (
     <div className="flex items-center gap-2 text-xs">
       <span className="w-14 shrink-0 text-gray-600">{label}</span>
@@ -218,42 +218,45 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="space-y-5">
-      {/* 상단 요약 */}
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm text-gray-500">
-              {SPORT_EMOJI[s.sport]} {s.sport} · {s.indoor ? "실내" : "야외"} · 데이터 구역 「{s.area}」
+      {/* 상단 요약: 전광판 */}
+      <section className="scoreboard overflow-hidden rounded-xl" aria-label="직관 컨디션 전광판">
+        <div className="flex flex-wrap items-end justify-between gap-6 p-6">
+          <div className="min-w-0">
+            <p className="text-sm text-white/60">
+              {SPORT_EMOJI[s.sport]} {s.sport}, {s.indoor ? "실내" : "야외"}, 데이터 구역 「{s.area}」
             </p>
-            <h1 className="mt-1 text-3xl font-extrabold">{s.name}</h1>
-            <p className="text-sm text-gray-600">{s.teams.join(" · ")}</p>
+            <h1 className="mt-1 font-display text-4xl text-white sm:text-5xl">{s.name}</h1>
+            <p className="mt-1 text-sm text-white/70">{s.teams.join(", ")}</p>
           </div>
           {v.hasData && (
-            <div className={`rounded-2xl px-5 py-3 text-center text-white ${g.bg}`}>
-              <p className="text-xs font-semibold opacity-90">직관 컨디션</p>
-              <p className="text-4xl font-extrabold leading-tight">{v.cond.score}</p>
-              <p className="text-sm font-bold">
+            <div className="text-right">
+              <p className="text-xs text-white/60">직관 컨디션</p>
+              <p className={`led text-7xl leading-none sm:text-8xl ${v.cond.grade === "최고" ? "led-green" : v.cond.grade === "비추" ? "led-red" : ""}`}>
+                {v.cond.score}
+              </p>
+              <p className="mt-1 font-bold text-white">
                 {g.emoji} {v.cond.grade}
               </p>
             </div>
           )}
         </div>
         {v.hasData && (
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <div className="grid border-t border-white/10 sm:grid-cols-3">
             {v.cond.parts.map((pt) => (
-              <div key={pt.label} className="rounded-xl bg-gray-50 p-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold">{pt.label}</span>
-                  <span className="text-xs text-gray-500">비중 {Math.round(pt.weight * 100)}%</span>
+              <div key={pt.label} className="flex items-center justify-between gap-3 border-white/10 px-6 py-3 sm:border-l sm:first:border-l-0">
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    {pt.label} <span className="text-xs font-normal text-white/50">비중 {Math.round(pt.weight * 100)}%</span>
+                  </p>
+                  <p className="text-xs text-white/60">{pt.note}</p>
                 </div>
-                <p className="mt-1 text-2xl font-bold">{pt.score ?? "-"}</p>
-                <p className="text-xs text-gray-500">{pt.note}</p>
+                <span className="led text-3xl">{pt.score ?? "--"}</span>
               </div>
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-gray-400">
-          인구 {v.ppltnTime ?? "-"} · 날씨 {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
+        <p className="border-t border-white/10 px-6 py-2 text-xs text-white/45">
+          인구 {v.ppltnTime ?? "-"}, 날씨 {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
         </p>
       </section>
 
@@ -295,10 +298,10 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 .map((g) => {
                   const r = g.usual ? Math.round((g.peak! / g.usual) * 10) / 10 : null;
                   return (
-                    <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
+                    <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-paper px-3 py-1.5">
                       <span>
                         {new Date(g.starts_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}{" "}
-                        {g.home} vs {g.away} <span className="text-xs text-gray-500">(지수 {g.big_index})</span>
+                        {g.home} vs {g.away} <span className="text-xs text-mute">(지수 {g.big_index})</span>
                       </span>
                       <span className="font-semibold">
                         최대 {g.peak!.toLocaleString()}명{r ? ` · 평소의 ${r}배` : ""}
@@ -308,7 +311,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 })}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-mute">
               경기가 끝나면 그 시간대 실제 인구를 평소와 비교해 여기에 쌓아요. 빅매치 지수가 실제로 맞는지도 확인할 수 있어요.
             </p>
           )}
@@ -330,8 +333,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               </p>
               {v.congestMsg && <p className="text-sm text-gray-600">{v.congestMsg}</p>}
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-xl bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">관중 유입 트래커 (1시간)</p>
+                <div className="rounded-xl bg-paper p-3">
+                  <p className="text-xs text-mute">관중 유입 트래커 (1시간)</p>
                   {change ? (
                     <p className={`mt-1 text-lg font-bold ${change.pct > 0 ? "text-rose-600" : "text-sky-600"}`}>
                       {change.pct > 0 ? "📈 몰려오는 중" : change.pct < 0 ? "📉 빠지는 중" : "➖ 변화 없음"}{" "}
@@ -339,17 +342,17 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       {change.pct}%
                     </p>
                   ) : (
-                    <p className="mt-1 text-sm text-gray-400">기록이 1시간 이상 쌓이면 표시돼요</p>
+                    <p className="mt-1 text-sm text-mute">기록이 1시간 이상 쌓이면 표시돼요</p>
                   )}
                 </div>
-                <div className="rounded-xl bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">평소 이 시간 대비</p>
+                <div className="rounded-xl bg-paper p-3">
+                  <p className="text-xs text-mute">평소 이 시간 대비</p>
                   {ratio ? (
                     <p className="mt-1 text-lg font-bold">
                       {ratio >= 1.15 ? "🔺" : ratio <= 0.85 ? "🔻" : "➖"} {ratio}배
                     </p>
                   ) : (
-                    <p className="mt-1 text-sm text-gray-400">하루치 기록이 쌓이면 표시돼요</p>
+                    <p className="mt-1 text-sm text-mute">하루치 기록이 쌓이면 표시돼요</p>
                   )}
                 </div>
               </div>
@@ -365,7 +368,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             </div>
           </div>
         ) : (
-          <p className="text-gray-400">인구 데이터를 기다리는 중이에요.</p>
+          <p className="text-mute">인구 데이터를 기다리는 중이에요.</p>
         )}
       </Section>
 
@@ -402,12 +405,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               )}
             </div>
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-mute">
               실측은 15분마다 우리가 수집한 값, 예측은 서울시 AI 12시간 예측, 평소는 지난 날들의 같은 시간 평균이에요.
             </p>
           </>
         ) : (
-          <p className="text-gray-400">그래프를 그릴 데이터가 아직 부족해요.</p>
+          <p className="text-mute">그래프를 그릴 데이터가 아직 부족해요.</p>
         )}
       </Section>
 
@@ -417,7 +420,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           {modes.map((m, i) => (
             <div
               key={m.mode}
-              className={`rounded-xl p-3 ${i === 0 ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-gray-50"}`}
+              className={`rounded-xl p-3 ${i === 0 ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-paper"}`}
             >
               <p className="font-bold">
                 {i === 0 && <span className="mr-1 rounded bg-indigo-600 px-1.5 py-0.5 text-xs text-white">추천</span>}
@@ -432,10 +435,10 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </div>
 
-        <div className="mt-4 h-80 overflow-hidden rounded-xl border border-gray-200">
+        <div className="mt-4 h-80 overflow-hidden rounded-xl border border-line">
           <TransportMap data={mapData} />
         </div>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-mute">
           🟣 경기장 · 지하철역(노선 색) · 🔵 실시간 주차장 · ⚪ 주차장 · 🟢 따릉이 · 도로 선 색 = 초록 원활 / 주황 서행 / 빨강 정체
         </p>
 
@@ -446,7 +449,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               const byDir = new Map<string, typeof x.arrivals>();
               for (const a of x.arrivals) byDir.set(a.dir, [...(byDir.get(a.dir) ?? []), a]);
               return (
-                <div key={x.name + x.line} className="rounded-xl bg-gray-50 p-3">
+                <div key={x.name + x.line} className="rounded-xl bg-paper p-3">
                   <p className="flex items-center gap-2 font-semibold">
                     <span
                       className="rounded-full px-2 py-0.5 text-xs text-white"
@@ -455,7 +458,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       {x.line}호선
                     </span>
                     {x.name}역
-                    <span className="text-xs font-normal text-gray-500">
+                    <span className="text-xs font-normal text-mute">
                       도보 약 {walkMin(x.dist)}분 ({x.dist.toLocaleString()}m)
                     </span>
                   </p>
@@ -463,7 +466,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                     <ul className="mt-2 space-y-1 text-xs">
                       {[...byDir.entries()].map(([dir, list]) => (
                         <li key={dir} className="flex flex-wrap gap-x-3">
-                          <span className="w-8 font-semibold text-gray-500">{dir}</span>
+                          <span className="w-8 font-semibold text-mute">{dir}</span>
                           {list.slice(0, 2).map((a, i) => (
                             <span key={i}>
                               {a.terminal}행{" "}
@@ -476,14 +479,14 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-xs text-gray-400">지금은 열차 도착 정보가 없어요 (운행 종료 시간일 수 있어요)</p>
+                    <p className="mt-2 text-xs text-mute">지금은 열차 도착 정보가 없어요 (운행 종료 시간일 수 있어요)</p>
                   )}
                 </div>
               );
             })}
           </div>
         ) : (
-          <p className="mt-2 text-sm text-gray-400">이 구역의 지하철역 정보가 없어요.</p>
+          <p className="mt-2 text-sm text-mute">이 구역의 지하철역 정보가 없어요.</p>
         )}
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
           {flow && (
@@ -497,7 +500,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               <span className={`rounded px-1 font-semibold ${CONGEST_STYLE[n.lvl ?? ""] ?? ""}`}>{n.lvl}</span>
             </span>
           ))}
-          {liveTime && <span className="px-1 py-1 text-gray-400">열차 정보 {liveTime} 기준 · 1분마다 갱신</span>}
+          {liveTime && <span className="px-1 py-1 text-mute">열차 정보 {liveTime} 기준 · 1분마다 갱신</span>}
         </div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -507,13 +510,13 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               <p className="mt-1 text-sm">
                 전체 평균 <b>{roadAvg.ROAD_TRAFFIC_IDX}</b>
                 {roadAvg.ROAD_TRAFFIC_SPD ? ` · ${roadAvg.ROAD_TRAFFIC_SPD}km/h` : ""}
-                {roadAvg.ROAD_MSG ? <span className="block text-xs text-gray-500">{roadAvg.ROAD_MSG}</span> : null}
+                {roadAvg.ROAD_MSG ? <span className="block text-xs text-mute">{roadAvg.ROAD_MSG}</span> : null}
               </p>
             )}
             {roadList.length ? (
               <ul className="mt-2 space-y-1 text-sm">
                 {roadList.slice(0, 8).map((r) => (
-                  <li key={r.name} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-1.5">
+                  <li key={r.name} className="flex items-center justify-between rounded-lg bg-paper px-3 py-1.5">
                     <span>{r.name}</span>
                     <span className="text-xs">
                       <span
@@ -533,7 +536,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-gray-400">주변 도로 정보가 없어요.</p>
+              <p className="mt-2 text-sm text-mute">주변 도로 정보가 없어요.</p>
             )}
           </div>
           <div>
@@ -541,12 +544,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             {parkList.length ? (
               <ul className="mt-2 space-y-1 text-sm">
                 {parkList.slice(0, 8).map((p) => (
-                  <li key={p.name + p.lat} className="rounded-lg bg-gray-50 px-3 py-1.5">
+                  <li key={p.name + p.lat} className="rounded-lg bg-paper px-3 py-1.5">
                     <div className="flex items-center justify-between">
                       <span className="truncate">{p.name}</span>
-                      <span className="shrink-0 text-xs text-gray-500">{p.dist.toLocaleString()}m</span>
+                      <span className="shrink-0 text-xs text-mute">{p.dist.toLocaleString()}m</span>
                     </div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-mute">
                       {p.available !== null ? (
                         <b className={p.available < 20 ? "text-rose-600" : "text-emerald-700"}>
                           남은 자리 {p.available}면
@@ -561,7 +564,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-gray-400">1.5km 안 주차장 정보가 없어요. 대중교통을 추천해요.</p>
+              <p className="mt-2 text-sm text-mute">1.5km 안 주차장 정보가 없어요. 대중교통을 추천해요.</p>
             )}
           </div>
         </div>
@@ -584,13 +587,13 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             {[{ area: s.area, cm: cmMain }, ...cmNearby]
               .filter((x) => x.cm)
               .map(({ area, cm }) => (
-                <div key={area} className="rounded-xl border border-gray-100 p-4">
+                <div key={area} className="rounded-xl border border-line p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">
                       「{area}」 상권{" "}
                       <span className={`ml-1 rounded px-2 py-0.5 text-sm font-bold ${CMRCL_STYLE[cm!.lvl] ?? "bg-gray-100"}`}>{cm!.lvl}</span>
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-mute">
                       최근 10분 카드 결제 {cm!.cnt?.toLocaleString() ?? "-"}건
                       {cm!.amtMin !== null && cm!.amtMax !== null
                         ? ` · ${Math.round(cm!.amtMin / 10000).toLocaleString()}~${Math.round(cm!.amtMax / 10000).toLocaleString()}만원`
@@ -602,19 +605,19 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                     {cm!.categories
                       .filter((x) => x.food)
                       .map((x) => (
-                        <div key={x.name} className="rounded-lg bg-gray-50 p-2.5">
+                        <div key={x.name} className="rounded-lg bg-paper p-2.5">
                           <p className="text-sm font-semibold">
                             {categoryEmoji(x.name)} {x.name}
                           </p>
                           <p className="mt-1 flex items-center justify-between text-xs">
                             <span className={`rounded px-1.5 py-0.5 font-bold ${CMRCL_STYLE[x.lvl] ?? "bg-gray-100"}`}>{x.lvl}</span>
-                            <span className="text-gray-500">가게 {x.stores?.toLocaleString() ?? "-"}곳</span>
+                            <span className="text-mute">가게 {x.stores?.toLocaleString() ?? "-"}곳</span>
                           </p>
                         </div>
                       ))}
                   </div>
                   {cm!.topAge && (
-                    <p className="mt-2 text-xs text-gray-500">
+                    <p className="mt-2 text-xs text-mute">
                       지금 결제하는 사람: {cm!.topAge.label}
                       {cm!.topAge.label.endsWith("상") ? "이" : "가"} 가장 많아요 ({cm!.topAge.rate}%)
                       {cm!.male !== null && cm!.female !== null ? ` · 남 ${cm!.male}% / 여 ${cm!.female}%` : ""}
@@ -629,10 +632,10 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 ))}
               </ul>
             )}
-            <p className="text-xs text-gray-400">업종별 혼잡은 서울시 실시간 상권(카드 결제) 데이터예요. 가게 수는 월 단위 집계예요.</p>
+            <p className="text-xs text-mute">업종별 혼잡은 서울시 실시간 상권(카드 결제) 데이터예요. 가게 수는 월 단위 집계예요.</p>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">서울시가 이 구역(「{s.area}」)의 실시간 상권 데이터를 제공하지 않아요.</p>
+          <p className="text-sm text-mute">서울시가 이 구역(「{s.area}」)의 실시간 상권 데이터를 제공하지 않아요.</p>
         )}
       </Section>
 
@@ -640,17 +643,17 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       <Section title="🚪 집에 갈 때: 나갈까, 기다릴까?">
         <div className="grid gap-4 md:grid-cols-2">
           <div
-            className={`rounded-2xl p-4 ${
+            className={`rounded-xl p-4 ${
               advice.verdict === "지금 나가세요"
                 ? "bg-emerald-50"
                 : advice.verdict === "조금 기다리세요"
                   ? "bg-amber-50"
                   : advice.verdict === "미리 나가면 피할 수 있어요"
                     ? "bg-sky-50"
-                    : "bg-gray-50"
+                    : "bg-paper"
             }`}
           >
-            <p className="text-xs font-semibold text-gray-500">
+            <p className="text-xs font-semibold text-mute">
               지금 상태: {advice.phase}
               {todayPlan ? ` · ${todayPlan.game.home} vs ${todayPlan.game.away}` : ""}
             </p>
@@ -685,7 +688,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               { label: "🚇 지하철 탑승 몰림 (10분 vs 30분 평균)", sv: subSurge },
               { label: "🚌 버스 탑승 몰림 (10분 vs 30분 평균)", sv: busSurge },
             ].map(({ label, sv }) => (
-              <div key={label} className="rounded-xl bg-gray-50 p-3">
+              <div key={label} className="rounded-xl bg-paper p-3">
                 <div className="flex justify-between text-sm">
                   <span>{label}</span>
                   <b>{sv.ratio !== null ? `${sv.ratio}배` : "-"}</b>
@@ -696,12 +699,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                     style={{ width: `${Math.min(100, ((sv.ratio ?? 0) / 2) * 100)}%` }}
                   />
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-mute">
                   최근 10분 {sv.board10?.toLocaleString() ?? "-"}명 · 평소 흐름(30분 평균) {sv.boardAvg10?.toLocaleString() ?? "-"}명 /10분
                 </p>
               </div>
             ))}
-            <p className="text-xs text-gray-500">1배 근처 = 평소 흐름 · 1.5배 이상 = 퇴장 러시처럼 사람이 몰리는 중</p>
+            <p className="text-xs text-mute">1배 근처 = 평소 흐름 · 1.5배 이상 = 퇴장 러시처럼 사람이 몰리는 중</p>
           </div>
         </div>
 
@@ -710,9 +713,9 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           {returns.length ? (
             <ul className="mt-2 grid gap-2 sm:grid-cols-2">
               {returns.map((b) => (
-                <li key={b.name} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                <li key={b.name} className="flex items-center justify-between rounded-lg bg-paper px-3 py-2 text-sm">
                   <span>
-                    {b.name} <span className="text-xs text-gray-500">{b.dist}m</span>
+                    {b.name} <span className="text-xs text-mute">{b.dist}m</span>
                   </span>
                   <span
                     className={`rounded px-1.5 py-0.5 text-xs font-bold ${
@@ -725,7 +728,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-gray-500">근처 따릉이 대여소 정보가 없어요.</p>
+            <p className="mt-1 text-sm text-mute">근처 따릉이 대여소 정보가 없어요.</p>
           )}
         </div>
       </Section>
@@ -735,7 +738,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <Section title="💡 직관 꿀팁">
           <ul className="grid gap-3 sm:grid-cols-2">
             {tips.map((t) => (
-              <li key={t.title} className="rounded-xl bg-gray-50 p-3">
+              <li key={t.title} className="rounded-xl bg-paper p-3">
                 <p className="font-semibold">{t.title}</p>
                 <p className="mt-1 text-sm text-gray-600">{t.body}</p>
               </li>
@@ -748,34 +751,34 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         {w ? (
           <>
             <div className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
-              <div className="rounded-xl bg-gray-50 p-3">
-                <p className="text-xs text-gray-500">기온 / 체감</p>
+              <div className="rounded-xl bg-paper p-3">
+                <p className="text-xs text-mute">기온 / 체감</p>
                 <p className="mt-1 text-lg font-bold">
                   {v.temp ?? "-"}℃ / {v.feel ?? "-"}℃
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-mute">
                   최저 {v.minTemp ?? "-"} · 최고 {v.maxTemp ?? "-"}
                 </p>
               </div>
-              <div className="rounded-xl bg-gray-50 p-3">
-                <p className="text-xs text-gray-500">미세먼지</p>
+              <div className="rounded-xl bg-paper p-3">
+                <p className="text-xs text-mute">미세먼지</p>
                 <p className="mt-1 text-lg font-bold">{pm10Level(v.pm10) ?? "측정 중"}</p>
-                <p className="text-xs text-gray-500">{v.pm10 ?? "-"} ㎍/㎥</p>
+                <p className="text-xs text-mute">{v.pm10 ?? "-"} ㎍/㎥</p>
               </div>
-              <div className="rounded-xl bg-gray-50 p-3">
-                <p className="text-xs text-gray-500">초미세먼지</p>
+              <div className="rounded-xl bg-paper p-3">
+                <p className="text-xs text-mute">초미세먼지</p>
                 <p className="mt-1 text-lg font-bold">{pm25Level(v.pm25) ?? "측정 중"}</p>
-                <p className="text-xs text-gray-500">{v.pm25 ?? "-"} ㎍/㎥</p>
+                <p className="text-xs text-mute">{v.pm25 ?? "-"} ㎍/㎥</p>
               </div>
-              <div className="rounded-xl bg-gray-50 p-3">
-                <p className="text-xs text-gray-500">자외선 · 일몰</p>
+              <div className="rounded-xl bg-paper p-3">
+                <p className="text-xs text-mute">자외선 · 일몰</p>
                 <p className="mt-1 text-lg font-bold">{v.uv ?? "-"}</p>
-                <p className="text-xs text-gray-500">일몰 {v.sunset ?? "-"}</p>
+                <p className="text-xs text-mute">일몰 {v.sunset ?? "-"}</p>
               </div>
             </div>
 
             {v.airFallback && (
-              <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+              <p className="mt-3 rounded-xl bg-paper p-3 text-xs text-gray-600">
                 ⓘ 이 구역 측정소 값이 비어 있어 서울 다른 경기장 구역의 평균 미세먼지로 대신 보여줘요.
               </p>
             )}
@@ -800,7 +803,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       <div
                         key={f.time.getTime()}
                         className={`w-14 shrink-0 rounded-lg p-2 text-center text-xs ${
-                          game ? "bg-indigo-50 ring-1 ring-indigo-200" : "bg-gray-50"
+                          game ? "bg-indigo-50 ring-1 ring-indigo-200" : "bg-paper"
                         }`}
                       >
                         <p className="font-semibold">{f.hour}시</p>
@@ -813,12 +816,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                     );
                   })}
                 </div>
-                <p className="mt-1 text-xs text-gray-400">보라색 칸 = 저녁 경기 시간대 (17~22시)</p>
+                <p className="mt-1 text-xs text-mute">보라색 칸 = 저녁 경기 시간대 (17~22시)</p>
               </div>
             )}
           </>
         ) : (
-          <p className="text-gray-400">날씨 데이터를 기다리는 중이에요.</p>
+          <p className="text-mute">날씨 데이터를 기다리는 중이에요.</p>
         )}
       </Section>
 
@@ -826,11 +829,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       <Section title="🎒 오늘 직관 준비물">
         <ul className="grid gap-2 sm:grid-cols-2">
           {items.map((it) => (
-            <li key={it.label} className="flex items-start gap-3 rounded-xl bg-gray-50 p-3">
+            <li key={it.label} className="flex items-start gap-3 rounded-xl bg-paper p-3">
               <span className="text-2xl">{it.emoji}</span>
               <span>
                 <span className="font-semibold">{it.label}</span>
-                <span className="block text-xs text-gray-500">{it.reason}</span>
+                <span className="block text-xs text-mute">{it.reason}</span>
               </span>
             </li>
           ))}
@@ -842,12 +845,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
 export default function StadiumPage({ params }: PageProps<"/stadium/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-indigo-600 hover:underline">
-        ← 전체 경기장
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6">
+      <Link href="/" className="font-display text-xl text-ink hover:text-turf">
+        오늘의 직관
       </Link>
       <div className="mt-4">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
+        <Suspense fallback={<div className="scoreboard h-72 animate-pulse rounded-xl" />}>
           <Detail params={params} />
         </Suspense>
       </div>
