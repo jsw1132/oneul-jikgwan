@@ -45,7 +45,7 @@ export function UpcomingList({ plans, now }: { plans: GamePlan[]; now: number })
               <span className="min-w-0 flex-1 text-sm font-semibold">
                 {SPORT_EMOJI[s.sport]} {p.game.home} <span className="text-gray-400">vs</span> {p.game.away}
                 <span className="ml-2 text-xs font-normal text-gray-500">{s.name}</span>
-                {p.game.note && <span className="ml-2 text-xs font-normal text-amber-700">· 조건부</span>}
+                {p.game.away.includes("승자") && <span className="ml-2 text-xs font-normal text-amber-700">· 조건부</span>}
               </span>
               <BigBadge p={p} />
             </Link>

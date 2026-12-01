@@ -20,7 +20,9 @@ import {
   walkMin,
 } from "@/lib/transport";
 import { NextGameCard, UpcomingList } from "@/components/GameBlocks";
-import { currentTime, gameLabel, upcomingGames } from "@/lib/games";
+import { currentTime, GAMES, gameLabel, hm, planGame, upcomingGames } from "@/lib/games";
+import { exitAdvice, surge } from "@/lib/exit";
+import { bikeReturns, categoryEmoji, CMRCL_STYLE, commerce, foodAdvice, STADIUM_TIPS } from "@/lib/venue";
 import { changeOverHour, getGameDayStats, getHistory, getLatestFull, getLatestSummary, getUsualProfile } from "@/lib/data";
 import { checklist, CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { kst, num } from "@/lib/seoul";
@@ -162,6 +164,33 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     .map((x) => ({ s: x, p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0 })[0] }))
     .filter((x) => x.p);
   const gameStats = await getGameDayStats(s.id).catch(() => []);
+
+  // 먹거리 · 상권 (경기장 구역 + 주변 구역)
+  const cmMain = commerce(transportCity);
+  const cmNearby = s.nearbyAreas
+    .map((a, i) => ({ area: a, cm: commerce(nearbyCities[i]) }))
+    .filter((x): x is { area: string; cm: NonNullable<typeof x.cm> } => x.cm !== null);
+  const todayPlan =
+    GAMES.filter((gm) => gm.stadiumId === s.id)
+      .map(planGame)
+      .find((pl) => pl.start.getTime() - 6 * 3600_000 < t0 && pl.exitRush.to.getTime() + 30 * 60_000 > t0) ?? null;
+  const foodTips = cmMain ? foodAdvice(cmMain, todayPlan?.start ?? null, t0) : [];
+  const quietFood = (cmMain?.categories ?? []).filter((x) => x.food && x.lvl === "한산한").map((x) => x.name);
+
+  // 퇴장 러시 · 나갈까 기다릴까
+  const advice = exitAdvice({
+    plan: todayPlan,
+    now: t0,
+    city: transportCity,
+    stations: st,
+    roadIdx: roadAvg?.ROAD_TRAFFIC_IDX ?? null,
+    popChangePct: change?.pct ?? null,
+    quietFood,
+  });
+  const subSurge = surge(transportCity, "SUB");
+  const busSurge = surge(transportCity, "BUS");
+  const returns = bikeReturns(bikeList).slice(0, 5);
+  const tips = STADIUM_TIPS[s.id] ?? [];
 
   const items = checklist({
     indoor: s.indoor,
@@ -529,6 +558,172 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       </Section>
 
       {/* 날씨 */}
+      {/* 먹거리 · 주변 상권 */}
+      <Section title="🍽️ 먹거리 · 주변 상권">
+        {cmMain || cmNearby.length ? (
+          <div className="space-y-4">
+            {[{ area: s.area, cm: cmMain }, ...cmNearby]
+              .filter((x) => x.cm)
+              .map(({ area, cm }) => (
+                <div key={area} className="rounded-xl border border-gray-100 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">
+                      「{area}」 상권{" "}
+                      <span className={`ml-1 rounded px-2 py-0.5 text-sm font-bold ${CMRCL_STYLE[cm!.lvl] ?? "bg-gray-100"}`}>{cm!.lvl}</span>
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      최근 10분 카드 결제 {cm!.cnt?.toLocaleString() ?? "-"}건
+                      {cm!.amtMin !== null && cm!.amtMax !== null
+                        ? ` · ${Math.round(cm!.amtMin / 10000).toLocaleString()}~${Math.round(cm!.amtMax / 10000).toLocaleString()}만원`
+                        : ""}
+                      {cm!.time ? ` · ${cm!.time} 기준` : ""}
+                    </p>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {cm!.categories
+                      .filter((x) => x.food)
+                      .map((x) => (
+                        <div key={x.name} className="rounded-lg bg-gray-50 p-2.5">
+                          <p className="text-sm font-semibold">
+                            {categoryEmoji(x.name)} {x.name}
+                          </p>
+                          <p className="mt-1 flex items-center justify-between text-xs">
+                            <span className={`rounded px-1.5 py-0.5 font-bold ${CMRCL_STYLE[x.lvl] ?? "bg-gray-100"}`}>{x.lvl}</span>
+                            <span className="text-gray-500">가게 {x.stores?.toLocaleString() ?? "-"}곳</span>
+                          </p>
+                        </div>
+                      ))}
+                  </div>
+                  {cm!.topAge && (
+                    <p className="mt-2 text-xs text-gray-500">
+                      지금 결제하는 사람: {cm!.topAge.label}가 가장 많아요 ({cm!.topAge.rate}%)
+                      {cm!.male !== null && cm!.female !== null ? ` · 남 ${cm!.male}% / 여 ${cm!.female}%` : ""}
+                    </p>
+                  )}
+                </div>
+              ))}
+            {foodTips.length > 0 && (
+              <ul className="space-y-1 text-sm text-gray-700">
+                {foodTips.map((t) => (
+                  <li key={t}>🍴 {t}</li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-gray-400">업종별 혼잡은 서울시 실시간 상권(카드 결제) 데이터예요. 가게 수는 월 단위 집계예요.</p>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">이 구역은 지금 실시간 상권 데이터가 없어요.</p>
+        )}
+      </Section>
+
+      {/* 퇴장 러시 · 나갈까 기다릴까 */}
+      <Section title="🚪 집에 갈 때: 나갈까, 기다릴까?">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div
+            className={`rounded-2xl p-4 ${
+              advice.verdict === "지금 나가세요"
+                ? "bg-emerald-50"
+                : advice.verdict === "조금 기다리세요"
+                  ? "bg-amber-50"
+                  : advice.verdict === "미리 나가면 피할 수 있어요"
+                    ? "bg-sky-50"
+                    : "bg-gray-50"
+            }`}
+          >
+            <p className="text-xs font-semibold text-gray-500">
+              지금 상태: {advice.phase}
+              {todayPlan ? ` · ${todayPlan.game.home} vs ${todayPlan.game.away}` : ""}
+            </p>
+            {advice.verdict === "참고용" ? (
+              <>
+                <p className="mt-1 text-xl font-extrabold">📊 오늘은 이 경기장에 경기가 없어요</p>
+                <p className="mt-1 text-sm text-gray-600">
+                  경기 날엔 예상 종료 시각과 실시간 지하철·버스 탑승 몰림, 열차 도착, 도로 상황을 합쳐서 &quot;지금 나가세요 / 몇 분 기다리세요&quot;를
+                  알려드려요.
+                  {next ? ` 다음 경기(${gameLabel(next.game)})는 ${hm(next.end)}쯤 끝나고, ${hm(next.exitRush.to)} 이후에 나가면 덜 붐빌 거예요.` : ""}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-2xl font-extrabold">
+                  {advice.emoji} {advice.verdict}
+                </p>
+                {advice.leaveAt && advice.waitMin !== null && advice.waitMin > 0 && (
+                  <p className="text-sm font-semibold text-amber-800">추천 출발 {hm(advice.leaveAt)}쯤</p>
+                )}
+              </>
+            )}
+            <ul className="mt-3 space-y-1 text-sm text-gray-700">
+              {advice.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-3">
+            <p className="text-sm font-semibold text-gray-700">🚦 퇴장 러시 실시간 지표</p>
+            {[
+              { label: "🚇 지하철 탑승 몰림 (10분 vs 30분 평균)", sv: subSurge },
+              { label: "🚌 버스 탑승 몰림 (10분 vs 30분 평균)", sv: busSurge },
+            ].map(({ label, sv }) => (
+              <div key={label} className="rounded-xl bg-gray-50 p-3">
+                <div className="flex justify-between text-sm">
+                  <span>{label}</span>
+                  <b>{sv.ratio !== null ? `${sv.ratio}배` : "-"}</b>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200">
+                  <div
+                    className={`h-full ${(sv.ratio ?? 0) >= 1.5 ? "bg-red-500" : (sv.ratio ?? 0) >= 1.15 ? "bg-amber-400" : "bg-emerald-500"}`}
+                    style={{ width: `${Math.min(100, ((sv.ratio ?? 0) / 2) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  최근 10분 {sv.board10?.toLocaleString() ?? "-"}명 · 평소 흐름(30분 평균) {sv.boardAvg10?.toLocaleString() ?? "-"}명 /10분
+                </p>
+              </div>
+            ))}
+            <p className="text-xs text-gray-500">1배 근처 = 평소 흐름 · 1.5배 이상 = 퇴장 러시처럼 사람이 몰리는 중</p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <p className="text-sm font-semibold text-gray-700">🚲 돌아갈 때 따릉이 반납 (거치대 빈 자리)</p>
+          {returns.length ? (
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {returns.map((b) => (
+                <li key={b.name} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                  <span>
+                    {b.name} <span className="text-xs text-gray-500">{b.dist}m</span>
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-xs font-bold ${
+                      b.status === "여유" ? "bg-emerald-100 text-emerald-800" : b.status === "보통" ? "bg-yellow-100 text-yellow-800" : b.status === "가득" ? "bg-red-100 text-red-800" : "bg-gray-100"
+                    }`}
+                  >
+                    {b.free !== null ? `빈 자리 ${b.free}` : "정보 없음"} · {b.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-gray-500">근처 따릉이 대여소 정보가 없어요.</p>
+          )}
+        </div>
+      </Section>
+
+      {/* 꿀팁 */}
+      {tips.length > 0 && (
+        <Section title="💡 직관 꿀팁">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {tips.map((t) => (
+              <li key={t.title} className="rounded-xl bg-gray-50 p-3">
+                <p className="font-semibold">{t.title}</p>
+                <p className="mt-1 text-sm text-gray-600">{t.body}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section title="🌤️ 날씨 · 대기질">
         {w ? (
           <>
