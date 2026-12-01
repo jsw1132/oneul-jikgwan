@@ -1,0 +1,26 @@
+name: collect-citydata
+
+# 15분마다 오늘의 직관 수집 API를 호출한다.
+# GitHub 저장소 Settings > Secrets and variables > Actions 에
+#   APP_URL     (예: https://oneul-jikgwan.vercel.app)
+#   CRON_SECRET (Vercel 환경변수와 같은 값)
+# 두 개를 등록해야 동작한다.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call collect API
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 90 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL}/api/collect"
