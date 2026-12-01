@@ -6,12 +6,30 @@ import type { Stadium } from "./stadiums";
 
 export const SPORT_EMOJI: Record<string, string> = { 야구: "⚾", 축구: "⚽", 농구: "🏀", 배구: "🏐" };
 
-export function buildView(s: Stadium, p: CityData | null, w: CityData | null) {
+/** 측정값이 있는 지역들의 미세먼지 평균 (측정 누락 지역의 대체값) */
+export function seoulAirAverage(ws: (CityData | null | undefined)[]) {
+  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+  const p10 = ws.map((w) => airValue(w?.PM10)).filter((x): x is number => x !== null);
+  const p25 = ws.map((w) => airValue(w?.PM25)).filter((x): x is number => x !== null);
+  return { pm10: avg(p10), pm25: avg(p25) };
+}
+
+export function buildView(
+  s: Stadium,
+  p: CityData | null,
+  w: CityData | null,
+  fallbackAir?: { pm10: number | null; pm25: number | null },
+) {
   const fc = parseForecast(w ?? undefined);
   const temp = num(w?.TEMP);
   const wind = num(w?.WIND_SPD);
-  const pm10 = airValue(w?.PM10);
-  const pm25 = airValue(w?.PM25);
+  let pm10 = airValue(w?.PM10);
+  let pm25 = airValue(w?.PM25);
+  const airFallback = Boolean(w && pm10 === null && pm25 === null && fallbackAir && (fallbackAir.pm10 || fallbackAir.pm25));
+  if (airFallback) {
+    pm10 = fallbackAir!.pm10;
+    pm25 = fallbackAir!.pm25;
+  }
   const next6 = fc.slice(0, 6);
   const rainChanceSoon = next6.length ? Math.max(...next6.map((f) => f.rainChance ?? 0)) : null;
   const rain = s.indoor ? null : rainRisk(fc);
@@ -26,8 +44,13 @@ export function buildView(s: Stadium, p: CityData | null, w: CityData | null) {
     pm10,
     pm25,
   });
+  if (airFallback) {
+    const air = cond.parts.find((x) => x.label === "대기질");
+    if (air) air.note += " (측정소 점검 중 → 서울 평균)";
+  }
 
   return {
+    airFallback,
     stadium: s,
     hasData: Boolean(p || w),
     cond,

@@ -5,11 +5,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
-import { changeOverHour, getHistory, getLatestFull, getUsualProfile } from "@/lib/data";
+import { changeOverHour, getHistory, getLatestFull, getLatestSummary, getUsualProfile } from "@/lib/data";
 import { checklist, CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { kst, num } from "@/lib/seoul";
 import { STADIUMS } from "@/lib/stadiums";
-import { buildView, SPORT_EMOJI } from "@/lib/view";
+import { buildView, seoulAirAverage, SPORT_EMOJI } from "@/lib/view";
 
 const kstHour = (d: Date) =>
   Number(d.toLocaleString("en-US", { timeZone: "Asia/Seoul", hour: "2-digit", hour12: false })) % 24;
@@ -45,7 +45,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const c = full?.data ?? null;
   const p = c?.LIVE_PPLTN_STTS?.[0] ?? null;
   const w = c?.WEATHER_STTS?.[0] ?? null;
-  const v = buildView(s, p, w);
+  const others = await getLatestSummary(Array.from(new Set(STADIUMS.map((x) => x.area)))).catch(() => null);
+  const v = buildView(s, p, w, others ? seoulAirAverage([...others.values()].map((l) => l.w)) : undefined);
   const g = GRADE_STYLE[v.cond.grade];
 
   const [history, usual] = await Promise.all([
@@ -257,6 +258,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               </div>
             </div>
 
+            {v.airFallback && (
+              <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+                ⓘ 이 구역 측정소 값이 비어 있어 서울 다른 경기장 구역의 평균 미세먼지로 대신 보여줘요.
+              </p>
+            )}
             {v.rain && (
               <p
                 className={`mt-3 rounded-xl p-3 text-sm ${

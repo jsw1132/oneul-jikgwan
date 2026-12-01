@@ -7,7 +7,7 @@ import StadiumMap from "@/components/StadiumMap";
 import { getCollectStats, getLatestSummary } from "@/lib/data";
 import { CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
-import { buildView, SPORT_EMOJI, type StadiumView } from "@/lib/view";
+import { buildView, seoulAirAverage, SPORT_EMOJI, type StadiumView } from "@/lib/view";
 
 function kstNow() {
   return new Date().toLocaleString("ko-KR", {
@@ -61,7 +61,7 @@ function StadiumCard({ v }: { v: StadiumView }) {
           <div className="rounded-lg bg-gray-50 p-2">
             <dt className="text-xs text-gray-500">미세 / 초미세</dt>
             <dd className="mt-1 text-xs font-semibold">
-              {v.pm10 === null && v.pm25 === null ? "측정 중" : `${pm10Level(v.pm10) ?? "-"} / ${pm25Level(v.pm25) ?? "-"}`}
+              {v.pm10 === null && v.pm25 === null ? "측정 중" : `${pm10Level(v.pm10) ?? "-"} / ${pm25Level(v.pm25) ?? "-"}${v.airFallback ? "*" : ""}`}
             </dd>
           </div>
         </dl>
@@ -84,9 +84,10 @@ async function Overview() {
   let total = 0;
   try {
     const latest = await getLatestSummary(Array.from(new Set(STADIUMS.map((s) => s.area))));
+    const air = seoulAirAverage([...latest.values()].map((l) => l.w));
     views = STADIUMS.map((s) => {
       const l = latest.get(s.area);
-      return buildView(s, l?.p ?? null, l?.w ?? null);
+      return buildView(s, l?.p ?? null, l?.w ?? null, air);
     });
     total = (await getCollectStats()).reduce((a, r) => a + r.cnt, 0);
   } catch {
