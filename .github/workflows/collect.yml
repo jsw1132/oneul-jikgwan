@@ -24,4 +24,5 @@ jobs:
         run: |
           curl -fsS --max-time 90 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "x-collect-source: github-${{ github.event_name }}" \
             "${APP_URL}/api/collect"

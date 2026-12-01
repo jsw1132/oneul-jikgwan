@@ -9,7 +9,12 @@ function create() {
   const url = process.env.POSTGRES_URL;
   if (!url) throw new Error("POSTGRES_URL 환경변수가 없습니다.");
   const local = /localhost|127\.0\.0\.1/.test(url);
-  return postgres(url, { ssl: local ? false : "require", max: 5, idle_timeout: 20 });
+  return postgres(url, {
+    ssl: local ? false : "require",
+    max: 5,
+    idle_timeout: 20,
+    onnotice: () => {}, // "이미 있음" 같은 안내 메시지는 무시
+  });
 }
 
 export function db() {
@@ -66,6 +71,7 @@ export function ensureSchema() {
           failed INT NOT NULL,
           detail JSONB
         )`;
+      await sql`ALTER TABLE collect_log ADD COLUMN IF NOT EXISTS source TEXT`;
     })().catch((e) => {
       ready = null;
       throw e;

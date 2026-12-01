@@ -3,8 +3,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { collectIfStale } from "@/lib/collect";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
+import TransportMap from "@/components/TransportMap";
+import { getLiveCity } from "@/lib/live";
+import {
+  bikes as parseBikes,
+  LINE_COLOR,
+  parkings as parseParkings,
+  recommendModes,
+  roads as parseRoads,
+  roadSummary,
+  stations as parseStations,
+  subwayFlow,
+  walkMin,
+} from "@/lib/transport";
 import { changeOverHour, getHistory, getLatestFull, getLatestSummary, getUsualProfile } from "@/lib/data";
 import { checklist, CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
 import { kst, num } from "@/lib/seoul";
@@ -38,6 +52,7 @@ function Bar({ label, value, color = "bg-indigo-500" }: { label: string; value: 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await connection();
+  after(() => collectIfStale("visit").catch(() => null));
   const s = STADIUMS.find((x) => x.id === id);
   if (!s) notFound();
 
@@ -53,6 +68,55 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     getHistory(s.area, 24).catch(() => []),
     getUsualProfile(s.area).catch(() => new Map<number, { avg: number; days: number }>()),
   ]);
+  // 가는 길: 열차 도착은 실시간 호출(1분 캐시), 나머지는 저장값 + 주변 구역
+  const [live, ...nearbyFull] = await Promise.all([
+    getLiveCity(s.area),
+    ...s.nearbyAreas.map((a) => getLatestFull(a).catch(() => null)),
+  ]);
+  const transportCity = live ?? c;
+  const nearbyCities = nearbyFull.map((n) => n?.data ?? null);
+  const st = parseStations(transportCity, s.lat, s.lng);
+  const flow = subwayFlow(transportCity);
+  const rs = parseRoads([c, ...nearbyCities], s.lat, s.lng);
+  const roadList = roadSummary(rs);
+  const parkList = parseParkings([c, ...nearbyCities], s.lat, s.lng);
+  const bikeList = parseBikes([c, ...nearbyCities], s.lat, s.lng);
+  const roadAvg = c?.ROAD_TRAFFIC_STTS?.AVG_ROAD_DATA ?? null;
+  const modes = recommendModes({
+    roadIdx: roadAvg?.ROAD_TRAFFIC_IDX ?? null,
+    roadSpd: num(roadAvg?.ROAD_TRAFFIC_SPD),
+    stations: st,
+    parkings: parkList,
+    bikes: bikeList,
+    raining: Boolean(v.precipNow && v.precipNow !== "없음"),
+    feel: v.feel,
+    congest: v.congest,
+  });
+  const nearbyCongest = s.nearbyAreas
+    .map((a, i) => ({ area: a, lvl: nearbyCities[i]?.LIVE_PPLTN_STTS?.[0]?.AREA_CONGEST_LVL as string | undefined }))
+    .filter((x) => x.lvl);
+  const liveTime = live?.LIVE_PPLTN_STTS?.[0]?.PPLTN_TIME ?? null;
+  const mapData = {
+    center: [s.lat, s.lng] as [number, number],
+    stadium: s.name,
+    // 같은 이름의 역(환승역)은 지도에서 하나로 묶는다
+    stations: [...new Map(st.map((x) => [x.name, x])).values()].map((x) => ({
+      name: x.name,
+      line: st.filter((y) => y.name === x.name).map((y) => y.line).join("·"),
+      lat: x.lat,
+      lng: x.lng,
+      color: LINE_COLOR[x.line] ?? "#475569",
+    })),
+    parkings: parkList.slice(0, 20).map((p) => ({
+      name: p.name,
+      lat: p.lat,
+      lng: p.lng,
+      live: p.live,
+      label: p.available !== null ? `남은 자리 ${p.available}면` : p.capacity ? `총 ${p.capacity}면` : "정보 없음",
+    })),
+    bikes: bikeList.slice(0, 20).map((b) => ({ name: b.name, lat: b.lat, lng: b.lng, bikes: b.bikes })),
+    roads: rs.map((r) => ({ name: r.name, idx: r.idx, path: r.path })),
+  };
   const change = changeOverHour(history);
   // 기준 시각 = 마지막 수집 시각
   const now = full ? new Date(full.collected_at).getTime() : 0;
@@ -224,6 +288,171 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </>
         ) : (
           <p className="text-gray-400">그래프를 그릴 데이터가 아직 부족해요.</p>
+        )}
+      </Section>
+
+      {/* 가는 길 */}
+      <Section title="🚇 어떻게 갈까?">
+        <div className="grid gap-2 sm:grid-cols-3">
+          {modes.map((m, i) => (
+            <div
+              key={m.mode}
+              className={`rounded-xl p-3 ${i === 0 ? "bg-indigo-50 ring-2 ring-indigo-300" : "bg-gray-50"}`}
+            >
+              <p className="font-bold">
+                {i === 0 && <span className="mr-1 rounded bg-indigo-600 px-1.5 py-0.5 text-xs text-white">추천</span>}
+                {m.emoji} {m.mode}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs text-gray-600">
+                {m.reasons.map((r) => (
+                  <li key={r}>· {r}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 h-80 overflow-hidden rounded-xl border border-gray-200">
+          <TransportMap data={mapData} />
+        </div>
+        <p className="mt-1 text-xs text-gray-500">
+          🟣 경기장 · 지하철역(노선 색) · 🔵 실시간 주차장 · ⚪ 주차장 · 🟢 따릉이 · 도로 선 색 = 초록 원활 / 주황 서행 / 빨강 정체
+        </p>
+
+        <h3 className="mt-5 font-bold">🚉 어느 역으로 갈까?</h3>
+        {st.length ? (
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {st.map((x) => {
+              const byDir = new Map<string, typeof x.arrivals>();
+              for (const a of x.arrivals) byDir.set(a.dir, [...(byDir.get(a.dir) ?? []), a]);
+              return (
+                <div key={x.name + x.line} className="rounded-xl bg-gray-50 p-3">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <span
+                      className="rounded-full px-2 py-0.5 text-xs text-white"
+                      style={{ background: LINE_COLOR[x.line] ?? "#475569" }}
+                    >
+                      {x.line}호선
+                    </span>
+                    {x.name}역
+                    <span className="text-xs font-normal text-gray-500">
+                      도보 약 {walkMin(x.dist)}분 ({x.dist.toLocaleString()}m)
+                    </span>
+                  </p>
+                  {x.arrivals.length ? (
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {[...byDir.entries()].map(([dir, list]) => (
+                        <li key={dir} className="flex flex-wrap gap-x-3">
+                          <span className="w-8 font-semibold text-gray-500">{dir}</span>
+                          {list.slice(0, 2).map((a, i) => (
+                            <span key={i}>
+                              {a.terminal}행{" "}
+                              <b>
+                                {a.sec !== null && a.sec > 0 ? `${Math.ceil(a.sec / 60)}분 후` : a.info || "곧 도착"}
+                              </b>
+                            </span>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-gray-400">지금은 열차 도착 정보가 없어요 (운행 종료 시간일 수 있어요)</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-gray-400">이 구역의 지하철역 정보가 없어요.</p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          {flow && (
+            <span className="rounded-lg bg-white px-2 py-1 ring-1 ring-gray-200">
+              🚶 최근 30분 이 구역 역 승차 {flow.on30?.toLocaleString() ?? "-"}명 · 하차 {flow.off30?.toLocaleString() ?? "-"}명
+            </span>
+          )}
+          {nearbyCongest.map((n) => (
+            <span key={n.area} className="rounded-lg bg-white px-2 py-1 ring-1 ring-gray-200">
+              주변 「{n.area}」{" "}
+              <span className={`rounded px-1 font-semibold ${CONGEST_STYLE[n.lvl ?? ""] ?? ""}`}>{n.lvl}</span>
+            </span>
+          ))}
+          {liveTime && <span className="px-1 py-1 text-gray-400">열차 정보 {liveTime} 기준 · 1분마다 갱신</span>}
+        </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="font-bold">🛣️ 주변 도로</h3>
+            {roadAvg?.ROAD_TRAFFIC_IDX && (
+              <p className="mt-1 text-sm">
+                전체 평균 <b>{roadAvg.ROAD_TRAFFIC_IDX}</b>
+                {roadAvg.ROAD_TRAFFIC_SPD ? ` · ${roadAvg.ROAD_TRAFFIC_SPD}km/h` : ""}
+                {roadAvg.ROAD_MSG ? <span className="block text-xs text-gray-500">{roadAvg.ROAD_MSG}</span> : null}
+              </p>
+            )}
+            {roadList.length ? (
+              <ul className="mt-2 space-y-1 text-sm">
+                {roadList.slice(0, 8).map((r) => (
+                  <li key={r.name} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-1.5">
+                    <span>{r.name}</span>
+                    <span className="text-xs">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-semibold ${
+                          r.idx === "정체"
+                            ? "bg-red-100 text-red-700"
+                            : r.idx === "서행"
+                              ? "bg-amber-100 text-amber-700"
+                              : "bg-emerald-100 text-emerald-700"
+                        }`}
+                      >
+                        {r.idx}
+                      </span>{" "}
+                      {r.spd ?? "-"}km/h
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-gray-400">주변 도로 정보가 없어요.</p>
+            )}
+          </div>
+          <div>
+            <h3 className="font-bold">🅿️ 주차장</h3>
+            {parkList.length ? (
+              <ul className="mt-2 space-y-1 text-sm">
+                {parkList.slice(0, 8).map((p) => (
+                  <li key={p.name + p.lat} className="rounded-lg bg-gray-50 px-3 py-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="truncate">{p.name}</span>
+                      <span className="shrink-0 text-xs text-gray-500">{p.dist.toLocaleString()}m</span>
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      {p.available !== null ? (
+                        <b className={p.available < 20 ? "text-rose-600" : "text-emerald-700"}>
+                          남은 자리 {p.available}면
+                        </b>
+                      ) : (
+                        "실시간 정보 없음"
+                      )}
+                      {p.capacity ? ` · 총 ${p.capacity}면` : ""}
+                      {p.fee ? ` · ${p.fee}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-gray-400">1.5km 안 주차장 정보가 없어요. 대중교통을 추천해요.</p>
+            )}
+          </div>
+        </div>
+        {bikeList.length > 0 && (
+          <p className="mt-3 text-sm">
+            🚲 1km 안 따릉이 대여소 {bikeList.length}곳 · 지금 빌릴 수 있는 자전거{" "}
+            <b>{bikeList.reduce((a, b) => a + (b.bikes ?? 0), 0)}대</b> {(() => {
+              const near = bikeList.find((b) => (b.bikes ?? 0) > 0);
+              return near ? `(자전거 있는 가장 가까운 곳: ${near.name} ${near.bikes}대, ${near.dist}m)` : "";
+            })()}
+          </p>
         )}
       </Section>
 

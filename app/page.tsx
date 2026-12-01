@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { collectIfStale } from "@/lib/collect";
 import StadiumMap from "@/components/StadiumMap";
 import { getCollectStats, getLatestSummary } from "@/lib/data";
 import { CONGEST_STYLE, GRADE_STYLE, pm10Level, pm25Level } from "@/lib/score";
@@ -80,6 +81,8 @@ function StadiumCard({ v }: { v: StadiumView }) {
 
 async function Overview() {
   await connection();
+  // 예약 수집이 밀렸으면 방문을 계기로 뒤에서 한 번 수집 (화면은 기다리지 않음)
+  after(() => collectIfStale("visit").catch(() => null));
   let views: StadiumView[];
   let total = 0;
   try {
