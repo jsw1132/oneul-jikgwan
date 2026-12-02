@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
-import { GameTicket } from "@/components/GameBlocks";
+import {
+  BIG_LABEL,
+  BIG_PICK,
+  GameTicket,
+  LEVEL_STYLE,
+} from "@/components/GameBlocks";
 import StadiumMap from "@/components/StadiumMap";
 import TeamBadge from "@/components/TeamBadge";
 import { collectIfStale } from "@/lib/collect";
@@ -235,11 +240,36 @@ async function Overview() {
       </section>
 
       <section>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="font-display text-2xl">다가오는 서울 경기</h2>
-          <p className="text-xs text-mute">
-            빅매치 지수: 요일, 라이벌전, 순위, 특별 매치로 계산
-          </p>
+        <h2 className="font-display text-2xl">다가오는 서울 경기</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-white px-4 py-3 text-sm">
+          <span>
+            <b>🔥 빅매치 지수</b>
+            <span className="text-mute">
+              {" "}
+              = 이 경기가 얼마나 뜨거운지 (0~100). 위의 직관 컨디션(지금 가기
+              좋은 정도)과 달라요.
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-1.5 text-xs">
+            {(["빅매치", "주목", "보통"] as const).map((l) => (
+              <span
+                key={l}
+                className={`rounded-full px-2 py-0.5 font-semibold ${LEVEL_STYLE[l]}`}
+                title={BIG_PICK[l]}
+              >
+                {l === "빅매치"
+                  ? "70 이상"
+                  : l === "주목"
+                    ? "45~69"
+                    : "44 이하"}{" "}
+                {BIG_LABEL[l]}
+              </span>
+            ))}
+          </span>
+          <span className="w-full text-xs text-mute">
+            요일·공휴일, 라이벌전, 순위 맞대결, 플레이오프 같은 특별 매치를
+            더해서 계산해요. 높을수록 붐비고 예매가 빨리 끝나요.
+          </span>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {upcoming.map((p) => (

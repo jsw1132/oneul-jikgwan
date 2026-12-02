@@ -31,6 +31,18 @@ export function BigBadge({
   );
 }
 
+/** 빅매치 지수 단계별 한마디 (직관 추천) */
+export const BIG_LABEL: Record<string, string> = {
+  빅매치: "놓치면 아쉬운 빅매치",
+  주목: "주목할 경기",
+  보통: "편하게 보기 좋은 경기",
+};
+export const BIG_PICK: Record<string, string> = {
+  빅매치: "관심이 아주 높은 경기예요. 예매를 서두르고 일찍 도착하세요",
+  주목: "평소보다 사람이 많을 거예요. 미리 예매하면 좋아요",
+  보통: "여유롭게 보기 좋아요. 현장 구매도 무난해요",
+};
+
 const STUB_NUM: Record<string, string> = {
   빅매치: "text-flag",
   주목: "text-[#a87400]",
@@ -90,11 +102,12 @@ export function GameTicket({
             <span className="text-[#a87400]">상대 미정</span>
           )}
         </span>
-        <span className="shrink-0 whitespace-nowrap text-mute">
-          빅매치 지수{" "}
-          <b className={`font-display text-base ${STUB_NUM[p.big.level]}`}>
-            {p.big.index}
-          </b>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-semibold ${LEVEL_STYLE[p.big.level]}`}
+          title={`빅매치 지수 ${p.big.index}: ${BIG_PICK[p.big.level]}`}
+        >
+          {p.big.emoji} {BIG_LABEL[p.big.level]}
+          <b className="font-display text-sm">{p.big.index}</b>
         </span>
       </div>
     </div>
@@ -193,6 +206,12 @@ export function NextGameCard({
 
       {/* 지수 구성 */}
       <div>
+        <p className="mb-2 text-sm">
+          <b>
+            {p.big.emoji} {BIG_LABEL[p.big.level]}
+          </b>{" "}
+          <span className="text-mute">{BIG_PICK[p.big.level]}</span>
+        </p>
         <div className="h-2 overflow-hidden rounded-full bg-paper">
           <div
             className={`h-full ${barColor}`}
