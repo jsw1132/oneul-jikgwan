@@ -141,3 +141,11 @@ export async function getGameDayStats(stadiumId: string, limit = 8): Promise<Gam
     usual: r.usual === null ? null : Math.round(r.usual),
   }));
 }
+
+/** 마지막 수집 기록 (실시간 신선도 표시·상태 점검용) */
+export async function getLastCollect() {
+  const sql = db();
+  const rows = await sql<{ ran_at: Date; ok: number; failed: number; source: string | null }[]>`
+    SELECT ran_at, ok, failed, source FROM collect_log WHERE ok > 0 ORDER BY ran_at DESC LIMIT 1`;
+  return rows[0] ?? null;
+}

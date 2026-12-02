@@ -9,6 +9,7 @@ import CongestAlert from "@/components/CongestAlert";
 import Tabs from "@/components/Tabs";
 import TeamBadge from "@/components/TeamBadge";
 import { bandBg } from "@/lib/teams";
+import { gameCondition } from "@/lib/gamecond";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
 import TransportMap from "@/components/TransportMap";
 import { getLiveCity } from "@/lib/live";
@@ -26,6 +27,7 @@ import {
 import { NextGameCard, UpcomingList } from "@/components/GameBlocks";
 import {
   currentTime,
+  dday,
   GAMES,
   gameLabel,
   hm,
@@ -121,23 +123,22 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const others = await getLatestSummary(
     Array.from(new Set(STADIUMS.map((x) => x.area))),
   ).catch(() => null);
-  const v = buildView(
-    s,
-    p,
-    w,
-    others ? seoulAirAverage([...others.values()].map((l) => l.w)) : undefined,
-  );
+  const airAvg = others
+    ? seoulAirAverage([...others.values()].map((l) => l.w))
+    : { pm10: null, pm25: null };
+  const v = buildView(s, p, w, others ? airAvg : undefined);
   const g = GRADE_STYLE[v.cond.grade];
 
   const [history, usual] = await Promise.all([
-    getHistory(s.area, 24).catch(() => []),
+    getHistory(s.area, 12).catch(() => []),
     getUsualProfile(s.area).catch(
       () => new Map<number, { avg: number; days: number }>(),
     ),
   ]);
   // 가는 길: 열차 도착은 실시간 호출(1분 캐시), 나머지는 저장값 + 주변 구역
   const [live, ...nearbyFull] = await Promise.all([
-    getLiveCity(s.area),
+    // 서울 API가 늦으면(1.5초) 기다리지 않고 15분 전 저장값으로 화면을 먼저 보여준다
+    Promise.race([getLiveCity(s.area), new Promise<null>((r) => setTimeout(() => r(null), 1500))]),
     ...s.nearbyAreas.map((a) => getLatestFull(a).catch(() => null)),
   ]);
   const transportCity = live ?? c;
@@ -239,14 +240,6 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const lastActual = [...points].reverse().find((x) => x.actual != null);
   if (lastActual) lastActual.forecast = lastActual.actual;
 
-  // 새벽(0~7시)은 추천 대상에서 뺀다
-  const awake = fcst.filter((f) => kstHour(f.t) >= 8);
-  const quietest = awake.length
-    ? awake.reduce((a, b) => (b.mid < a.mid ? b : a))
-    : null;
-  const busiest = awake.length
-    ? awake.reduce((a, b) => (b.mid > a.mid ? b : a))
-    : null;
   const hh = (d: Date) => `${kstHour(d)}시`;
 
   // 경기 일정 · 빅매치 지수
@@ -266,6 +259,52 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     }))
     .filter((x) => x.p);
   const gameStats = await getGameDayStats(s.id).catch(() => []);
+  // 다음 경기 시각 예보로 계산한 직관 컨디션
+  const gcNext = next ? gameCondition(next, s, p, w, airAvg) : null;
+
+  // 경기 반영 예측: 서울시 AI 예측은 경기 일정을 모르므로, 같은 구역 경기의 예상 관중을 시간대별로 더한다
+  // 입장 90분 전부터 서서히 늘고, 경기 중 최대, 종료 후 40분 동안 빠진다
+  const areaGames = STADIUMS.filter((x) => x.area === s.area).flatMap((x) =>
+    upcomingGames({ stadiumId: x.id, limit: 3, now: t0 }),
+  );
+  const bump = (ts: number) =>
+    areaGames.reduce((sum, g) => {
+      if (!g.crowd) return sum;
+      const fans = (g.crowd.min + g.crowd.max) / 2;
+      const a = g.start.getTime() - 90 * 60_000;
+      const b = g.start.getTime();
+      const c = g.end.getTime();
+      const d = c + 40 * 60_000;
+      const k =
+        ts < a || ts > d
+          ? 0
+          : ts < b
+            ? (ts - a) / (b - a)
+            : ts <= c
+              ? 1
+              : 1 - (ts - c) / (d - c);
+      return sum + fans * k;
+    }, 0);
+  const adjFcst = fcst.map((f) => ({
+    ...f,
+    adj: Math.round(f.mid + bump(f.t.getTime())),
+  }));
+  const hasGameAdj = adjFcst.some((f) => f.adj > f.mid);
+  if (hasGameAdj) {
+    for (const pt of points) {
+      if (pt.forecast != null && pt !== lastActual)
+        pt.game = Math.round(pt.forecast + bump(pt.ts));
+    }
+    if (lastActual) lastActual.game = lastActual.actual;
+  }
+  // 새벽(0~7시)은 추천 대상에서 뺀다. 경기가 있으면 경기 반영 값으로 고른다
+  const awake = adjFcst.filter((f) => kstHour(f.t) >= 8);
+  const quietest = awake.length
+    ? awake.reduce((a, b) => (b.adj < a.adj ? b : a))
+    : null;
+  const busiest = awake.length
+    ? awake.reduce((a, b) => (b.adj > a.adj ? b : a))
+    : null;
 
   // 먹거리 · 상권 (경기장 구역 + 주변 구역)
   const cmMain = commerce(transportCity);
@@ -529,14 +568,19 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                         )}
                         {busiest && (
                           <p className="rounded-xl bg-rose-50 p-3">
-                            🔴 가장 붐빔 예상: <b>{hh(busiest.t)}</b> (
-                            {busiest.lvl})
+                            🔴 가장 붐빔 예상: <b>{hh(busiest.t)}</b>{" "}
+                            {busiest.adj > busiest.mid
+                              ? `(경기 반영 약 ${busiest.adj.toLocaleString()}명)`
+                              : `(${busiest.lvl})`}
                           </p>
                         )}
                       </div>
                       <p className="mt-2 text-xs text-mute">
                         실측은 15분마다 우리가 수집한 값, 예측은 서울시 AI
                         12시간 예측, 평소는 지난 날들의 같은 시간 평균이에요.
+                        {hasGameAdj
+                          ? " 서울시 AI 예측은 경기 일정을 모르기 때문에, 우리가 계산한 예상 관중을 경기 시간대에 더한 '경기 반영 예측'을 함께 그려요."
+                          : ""}
                       </p>
                     </>
                   ) : (
@@ -571,9 +615,47 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             content: (
               <>
                 {/* 경기 일정 · 빅매치 */}
-                <Section title="📅 다음 경기 · 빅매치 지수">
+                <Section title="📅 다음 경기 · 직관 컨디션 · 빅매치 지수">
                   {next ? (
                     <div className="space-y-4">
+                      {gcNext && (
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-paper p-4">
+                          <div>
+                            <p className="text-xs font-semibold text-mute">
+                              경기 시간 직관 컨디션
+                            </p>
+                            <p
+                              className={`score-num text-6xl ${GRADE_STYLE[gcNext.cond.grade].text}`}
+                            >
+                              {gcNext.cond.score}
+                            </p>
+                            <p className="font-bold">
+                              {GRADE_STYLE[gcNext.cond.grade].emoji}{" "}
+                              {gcNext.cond.grade}
+                            </p>
+                          </div>
+                          <ul className="grid flex-1 gap-1.5 text-sm">
+                            {gcNext.basis.map((b) => (
+                              <li
+                                key={b.label}
+                                className="flex justify-between gap-2 rounded-lg bg-white px-3 py-1.5"
+                              >
+                                <span className="text-mute">{b.label}</span>
+                                <span>
+                                  <b>{b.value}</b>{" "}
+                                  <span
+                                    className={`text-[10px] font-semibold ${b.source === "예보" ? "text-seat" : "text-mute"}`}
+                                  >
+                                    {b.source === "예보"
+                                      ? "서울시 예보"
+                                      : "지금 값"}
+                                  </span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       <NextGameCard
                         p={next}
                         now={t0}
@@ -693,7 +775,9 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       {advice.verdict === "참고용" ? (
                         <>
                           <p className="mt-1 text-xl font-extrabold">
-                            📊 오늘은 이 경기장에 경기가 없어요
+                            {next && dday(next, t0) === "오늘"
+                              ? `⏳ 오늘 경기는 ${hm(next.start)} 시작이에요`
+                              : "📊 오늘은 이 경기장에 경기가 없어요"}
                           </p>
                           <p className="mt-1 text-sm text-gray-600">
                             경기 날엔 예상 종료 시각과 실시간 지하철·버스 탑승
