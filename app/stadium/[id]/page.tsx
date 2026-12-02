@@ -111,8 +111,17 @@ function Bar({
   );
 }
 
-async function Detail({ params }: { params: Promise<{ id: string }> }) {
+async function Detail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  // ?tab=game 처럼 서버가 알 수 있는 주소로 탭을 정하면, 첫 화면부터 그 탭이 보인다 (깜빡임 없음)
+  const tabParam = (await searchParams).tab;
+  const initialTab = typeof tabParam === "string" ? tabParam : undefined;
   await connection();
   after(() => collectIfStale("visit").catch(() => null));
   const s = STADIUMS.find((x) => x.id === id);
@@ -451,6 +460,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <Tabs
+        initial={initialTab}
         items={[
           {
             id: "now",
@@ -1399,7 +1409,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function StadiumPage({ params }: PageProps<"/stadium/[id]">) {
+export default function StadiumPage({ params, searchParams }: PageProps<"/stadium/[id]">) {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6">
       <Link href="/" className="font-display text-xl text-ink hover:text-turf">
@@ -1409,7 +1419,7 @@ export default function StadiumPage({ params }: PageProps<"/stadium/[id]">) {
         <Suspense
           fallback={<div className="h-72 animate-pulse rounded-2xl bg-white" />}
         >
-          <Detail params={params} />
+          <Detail params={params} searchParams={searchParams} />
         </Suspense>
       </div>
     </main>

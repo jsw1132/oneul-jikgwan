@@ -17,7 +17,7 @@ export function GameConditionCard({ p, gc, now }: { p: GamePlan; gc: GameConditi
   const a = team(p.game.away);
   return (
     <Link
-      href={`/stadium/${s.id}#game`}
+      href={`/stadium/${s.id}?tab=game`}
       className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-ink"
     >
       <div className="grid grid-cols-2 text-white">
