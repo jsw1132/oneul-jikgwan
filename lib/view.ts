@@ -34,8 +34,9 @@ export function buildView(
     pm10 = fallbackAir!.pm10;
     pm25 = fallbackAir!.pm25;
   }
-  const next6 = fc.slice(0, 6);
-  const rainChanceSoon = next6.length ? Math.max(...next6.map((f) => f.rainChance ?? 0)) : null;
+  // "지금 가면" 머무는 시간(경기 한 편 약 3시간) 동안의 비 가능성만 본다
+  const next3 = fc.slice(0, 3);
+  const rainChanceSoon = next3.length ? Math.max(...next3.map((f) => f.rainChance ?? 0)) : null;
   const rain = s.indoor ? null : rainRisk(fc);
 
   const cond = conditionScore({

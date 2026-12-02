@@ -173,7 +173,7 @@ export function conditionScore(input: {
         feel === null
           ? "정보 없음"
           : `체감 ${feel}℃${raining ? ` · ${input.precipNow}` : ""}${
-              input.rainChanceSoon !== null ? ` · 강수확률 ${input.rainChanceSoon}%` : ""
+              input.rainChanceSoon !== null ? ` · 3시간 내 강수 ${input.rainChanceSoon}%` : ""
             }`,
     },
     {
