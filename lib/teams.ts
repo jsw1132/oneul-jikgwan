@@ -91,3 +91,16 @@ export function cheerBg(names: string[]) {
     `linear-gradient(120deg, ${cols.join(", ")})`,
   ].join(", ");
 }
+
+/**
+ * 팀 색 띠 (상단 배너): 홈팀 색 바탕에 보조 색 사선 한 줄
+ * 두 팀이 같이 쓰는 경기장은 왼쪽 팀 색 → 사선 → 오른쪽 팀 색
+ */
+export function bandBg(names: string[]) {
+  const ts = names.map((n) => team(n));
+  if (ts.length >= 2) {
+    return `linear-gradient(105deg, ${ts[0].color} 0 62%, ${ts[0].accent} 62% 64%, ${ts[1].color} 64%)`;
+  }
+  const t = ts[0];
+  return `linear-gradient(105deg, ${t.color} 0 70%, ${t.accent} 70% 72%, color-mix(in srgb, ${t.color} 70%, #000) 72%)`;
+}

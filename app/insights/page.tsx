@@ -14,7 +14,7 @@ import {
   getWeatherEffect,
   meanOf,
 } from "@/lib/insights";
-import { GRADE_STYLE } from "@/lib/score";
+import { GRADE_STYLE, gradeOf } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
 import { SPORT_EMOJI } from "@/lib/view";
 
@@ -43,7 +43,7 @@ function strength(r: number | null) {
 
 function grade(score: number | null) {
   if (score === null) return null;
-  return score >= 80 ? "최고" : score >= 65 ? "좋음" : score >= 50 ? "보통" : "비추";
+  return gradeOf(score);
 }
 
 async function Insights({ sp }: { sp: Promise<Record<string, string | string[] | undefined>> }) {
@@ -326,6 +326,9 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                     </span>
                     <span className="shrink-0">
                       지수 {c.big_index} → <b>{c.ratio}배</b>
+                      {c.usual !== null && c.peak !== null && c.peak > c.usual
+                        ? ` (+${(Math.round((c.peak - c.usual) / 100) * 100).toLocaleString()}명)`
+                        : ""}
                     </span>
                   </li>
                 ))}

@@ -18,7 +18,8 @@ export const CONGEST_STYLE: Record<string, string> = {
   붐빔: "bg-red-100 text-red-800",
 };
 
-const CONGEST_SCORE: Record<string, number> = { 여유: 100, 보통: 75, "약간 붐빔": 45, 붐빔: 20 };
+// 깐깐한 기준: 사람이 적어도 만점은 아니다 (경기장 분위기·먹거리 줄은 따로 본다)
+const CONGEST_SCORE: Record<string, number> = { 여유: 90, 보통: 70, "약간 붐빔": 40, 붐빔: 15 };
 
 /** 측정값 0은 측정 누락으로 본다 */
 export function airValue(v: unknown): number | null {
@@ -40,7 +41,19 @@ export function pm25Level(v: number | null) {
   if (v <= 75) return "나쁨";
   return "매우나쁨";
 }
-const AIR_SCORE: Record<string, number> = { 좋음: 100, 보통: 75, 나쁨: 40, 매우나쁨: 15 };
+/**
+ * 대기질 점수는 표시 등급(환경부 4단계)보다 잘게 나눠서 깐깐하게 매긴다 (WHO 권고 기준 참고)
+ * 미세먼지 PM10: 20 이하 100 / 35 80 / 50 60 / 80 40 / 그 이상 15
+ * 초미세먼지 PM2.5: 10 이하 100 / 15 85 / 25 65 / 35 45 / 그 이상 15
+ */
+function pm10Score(v: number | null) {
+  if (v === null) return null;
+  return v <= 20 ? 100 : v <= 35 ? 80 : v <= 50 ? 60 : v <= 80 ? 40 : 15;
+}
+function pm25Score(v: number | null) {
+  if (v === null) return null;
+  return v <= 10 ? 100 : v <= 15 ? 85 : v <= 25 ? 65 : v <= 35 ? 45 : 15;
+}
 
 /** 체감온도 (기상청 겨울철 공식, 10℃ 이하 & 풍속 1.3m/s 이상일 때) */
 export function feelsLike(temp: number | null, windMs: number | null) {
@@ -50,11 +63,16 @@ export function feelsLike(temp: number | null, windMs: number | null) {
   return Math.round((13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * temp * v) * 10) / 10;
 }
 
+/** 체감온도 점수: 18~24℃만 만점, 1℃ 벗어날 때마다 6점씩 깎는다 (12℃ 64점, 5℃ 22점) */
 function tempScore(t: number | null) {
   if (t === null) return null;
-  if (t >= 15 && t <= 25) return 100;
-  const gap = t < 15 ? 15 - t : t - 25;
-  return Math.max(10, 100 - gap * 5);
+  if (t >= 18 && t <= 24) return 100;
+  const gap = t < 18 ? 18 - t : t - 24;
+  return Math.max(0, Math.round(100 - gap * 6));
+}
+
+export function gradeOf(score: number): Grade {
+  return score >= 85 ? "최고" : score >= 70 ? "좋음" : score >= 50 ? "보통" : "비추";
 }
 
 export type Forecast = {
@@ -113,16 +131,19 @@ export function conditionScore(input: {
   let weather = tempScore(feel);
   const raining = input.precipNow && input.precipNow !== "없음";
   if (weather !== null) {
-    if (raining) weather = Math.max(0, weather - 50);
-    else if ((input.rainChanceSoon ?? 0) >= 60) weather = Math.max(0, weather - 30);
-    else if ((input.rainChanceSoon ?? 0) >= 30) weather = Math.max(0, weather - 10);
-    // 실내는 날씨 영향이 작다: 이동할 때만 신경 쓰면 된다
-    if (input.indoor) weather = Math.round(50 + weather / 2);
+    if (raining) weather = Math.max(0, weather - 60);
+    else if ((input.rainChanceSoon ?? 0) >= 60) weather = Math.max(0, weather - 35);
+    else if ((input.rainChanceSoon ?? 0) >= 30) weather = Math.max(0, weather - 15);
+    // 야외는 바람도 본다 (초속 5m 이상이면 체감보다 더 춥고 불편)
+    if (!input.indoor && (input.wind ?? 0) >= 8) weather = Math.max(0, weather - 20);
+    else if (!input.indoor && (input.wind ?? 0) >= 5) weather = Math.max(0, weather - 10);
+    // 실내는 오가는 길만 영향: 60점 바탕 + 날씨의 40%
+    if (input.indoor) weather = Math.round(60 + weather * 0.4);
   }
 
   const a10 = pm10Level(input.pm10);
   const a25 = pm25Level(input.pm25);
-  const airScores = [a10, a25].filter(Boolean).map((l) => AIR_SCORE[l!]);
+  const airScores = [pm10Score(input.pm10), pm25Score(input.pm25)].filter((x): x is number => x !== null);
   const air = airScores.length ? Math.min(...airScores) : null;
 
   const parts = [
@@ -148,8 +169,12 @@ export function conditionScore(input: {
 
   const usable = parts.filter((p) => p.score !== null);
   const totalW = usable.reduce((s, p) => s + p.weight, 0) || 1;
-  const score = Math.round(usable.reduce((s, p) => s + (p.score as number) * p.weight, 0) / totalW);
-  const grade: Grade = score >= 80 ? "최고" : score >= 65 ? "좋음" : score >= 50 ? "보통" : "비추";
+  let score = Math.round(usable.reduce((s, p) => s + (p.score as number) * p.weight, 0) / totalW);
+  // 하나라도 나쁘면 다른 게 좋아도 높은 등급을 못 받는다
+  // 20점 미만(혹한·폭우·매우 나쁜 공기 등) → 최대 49점(비추), 40점 미만 → 최대 69점(보통)
+  if (usable.some((p) => (p.score as number) < 20)) score = Math.min(score, 49);
+  else if (usable.some((p) => (p.score as number) < 40)) score = Math.min(score, 69);
+  const grade = gradeOf(score);
   return { score, grade, parts };
 }
 

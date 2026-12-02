@@ -8,7 +8,7 @@ import { collectIfStale } from "@/lib/collect";
 import CongestAlert from "@/components/CongestAlert";
 import Tabs from "@/components/Tabs";
 import TeamBadge from "@/components/TeamBadge";
-import { cheerBg } from "@/lib/teams";
+import { bandBg } from "@/lib/teams";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
 import TransportMap from "@/components/TransportMap";
 import { getLiveCity } from "@/lib/live";
@@ -339,72 +339,64 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="space-y-5">
-      {/* 상단: 응원석 배너 (홈팀 색) */}
+      {/* 상단: 팀 색 띠 + 흰 점수 영역 */}
       <section
-        className="cheer overflow-hidden rounded-2xl"
-        style={{ background: cheerBg(s.teams) }}
+        className="overflow-hidden rounded-2xl border border-line bg-white"
         aria-label="직관 컨디션"
       >
-        <div className="flex flex-wrap items-end justify-between gap-6 p-6 sm:p-8">
+        <div
+          className="flex items-center justify-between gap-4 px-6 py-6 text-white sm:px-8"
+          style={{ background: bandBg(s.teams) }}
+        >
           <div className="min-w-0">
-            <p className="text-sm font-semibold opacity-90">
+            <p
+              className="text-sm font-semibold opacity-90"
+              style={{ textShadow: "0 1px 2px rgb(0 0 0 / .25)" }}
+            >
               {SPORT_EMOJI[s.sport]} {s.sport}, {s.indoor ? "실내" : "야외"}
             </p>
             <h1 className="mt-1 font-display text-4xl leading-tight sm:text-5xl">
               {s.name}
             </h1>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {s.teams.map((t) => (
-                <span
-                  key={t}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 py-1 pl-1 pr-3 text-sm backdrop-blur"
-                >
-                  <TeamBadge name={t} size="sm" />
-                  {t}
-                </span>
-              ))}
-            </div>
+            <p className="mt-2 font-semibold">{s.teams.join(" · ")} 홈</p>
           </div>
-          {v.hasData && (
-            <div className="rounded-2xl bg-white px-6 py-4 text-center text-ink shadow-[0_8px_30px_rgb(0_0_0/0.18)]">
-              <p className="text-xs font-semibold text-mute">직관 컨디션</p>
-              <p className={`score-num mt-1 text-7xl sm:text-8xl ${g.text}`}>
-                {v.cond.score}
-              </p>
-              <p className="mt-1 font-bold" style={{ textShadow: "none" }}>
-                {g.emoji} {v.cond.grade}
-              </p>
-            </div>
-          )}
-        </div>
-        {v.hasData && (
-          <div
-            className="grid gap-px bg-white/20 sm:grid-cols-3"
-            style={{ textShadow: "none" }}
-          >
-            {v.cond.parts.map((pt) => (
-              <div
-                key={pt.label}
-                className="flex items-center justify-between gap-3 bg-white/90 px-6 py-3 text-ink backdrop-blur"
-              >
-                <div>
-                  <p className="text-sm font-semibold">
-                    {pt.label}{" "}
-                    <span className="text-xs font-normal text-mute">
-                      비중 {Math.round(pt.weight * 100)}%
-                    </span>
-                  </p>
-                  <p className="text-xs text-mute">{pt.note}</p>
-                </div>
-                <span className="score-num text-3xl">{pt.score ?? "--"}</span>
-              </div>
+          <div className="flex shrink-0 -space-x-3">
+            {s.teams.map((t) => (
+              <TeamBadge
+                key={t}
+                name={t}
+                size={s.teams.length > 1 ? "lg" : "xl"}
+              />
             ))}
           </div>
+        </div>
+        {v.hasData && (
+          <div className="grid gap-4 p-6 sm:grid-cols-[auto_1fr] sm:items-center sm:px-8">
+            <div className="flex items-end gap-3">
+              <span className={`score-num text-8xl ${g.text}`}>
+                {v.cond.score}
+              </span>
+              <span className="pb-3 text-lg font-bold">
+                {g.emoji} {v.cond.grade}
+              </span>
+            </div>
+            <dl className="grid grid-cols-3 gap-2 sm:ml-6">
+              {v.cond.parts.map((pt) => (
+                <div key={pt.label} className="rounded-xl bg-paper px-3 py-2.5">
+                  <dt className="text-xs text-mute">
+                    {pt.label.replace(" (실내)", "")}{" "}
+                    <span className="opacity-70">
+                      {Math.round(pt.weight * 100)}%
+                    </span>
+                  </dt>
+                  <dd className="font-display text-2xl">{pt.score ?? "-"}</dd>
+                  <dd className="text-xs text-mute">{pt.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         )}
-        <p
-          className="bg-white/90 px-6 pb-2 text-[11px] text-mute"
-          style={{ textShadow: "none" }}
-        >
+        <p className="border-t border-line px-6 py-2 text-[11px] text-mute sm:px-8">
           데이터 구역 「{s.area}」, 인구 {v.ppltnTime ?? "-"}, 날씨{" "}
           {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
         </p>
@@ -655,6 +647,9 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                                 <span className="font-semibold">
                                   최대 {g.peak!.toLocaleString()}명
                                   {r ? ` · 평소의 ${r}배` : ""}
+                                  {g.usual !== null && g.peak! > g.usual
+                                    ? ` · 경기로 약 ${(Math.round((g.peak! - g.usual) / 100) * 100).toLocaleString()}명 더`
+                                    : ""}
                                 </span>
                               </li>
                             );
@@ -662,8 +657,9 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       </ul>
                     ) : (
                       <p className="mt-1 text-sm text-mute">
-                        경기가 끝나면 그 시간대 실제 인구를 평소와 비교해 여기에
-                        쌓아요. 빅매치 지수가 실제로 맞는지도 확인할 수 있어요.
+                        경기가 끝나면 경기 시간 앞뒤 최대 인구를 경기 없는 날
+                        같은 시간 평균과 비교해 여기에 쌓아요. 빅매치 지수가
+                        실제로 맞는지도 확인할 수 있어요.
                       </p>
                     )}
                   </div>
