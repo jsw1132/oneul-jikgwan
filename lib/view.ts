@@ -26,6 +26,7 @@ export function buildView(
   const fc = parseForecast(w ?? undefined);
   const temp = num(w?.TEMP);
   const wind = num(w?.WIND_SPD);
+  const humidity = num(w?.HUMIDITY);
   let pm10 = airValue(w?.PM10);
   let pm25 = airValue(w?.PM25);
   const airFallback = Boolean(w && pm10 === null && pm25 === null && fallbackAir && (fallbackAir.pm10 || fallbackAir.pm25));
@@ -42,6 +43,7 @@ export function buildView(
     congest: p?.AREA_CONGEST_LVL ?? null,
     temp,
     wind,
+    humidity,
     precipNow: w?.PRECPT_TYPE ?? null,
     rainChanceSoon,
     pm10,
@@ -63,7 +65,8 @@ export function buildView(
     ppltnMax: num(p?.AREA_PPLTN_MAX),
     ppltnTime: (p?.PPLTN_TIME as string | undefined) ?? null,
     temp,
-    feel: feelsLike(temp, wind),
+    humidity,
+    feel: feelsLike(temp, wind, humidity),
     wind,
     minTemp: num(w?.MIN_TEMP),
     maxTemp: num(w?.MAX_TEMP),

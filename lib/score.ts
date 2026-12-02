@@ -55,9 +55,24 @@ function pm25Score(v: number | null) {
   return v <= 10 ? 100 : v <= 15 ? 85 : v <= 25 ? 65 : v <= 35 ? 45 : 15;
 }
 
-/** 체감온도 (기상청 겨울철 공식, 10℃ 이하 & 풍속 1.3m/s 이상일 때) */
-export function feelsLike(temp: number | null, windMs: number | null) {
+/**
+ * 체감온도 (기상청 공식)
+ * - 겨울: 기온 10℃ 이하 & 풍속 1.3m/s 이상 → 바람 체감온도
+ * - 여름: 기온 26℃ 이상 & 습도 있음 → 습구온도(Stull 근사)로 계산한 여름철 체감온도
+ */
+export function feelsLike(temp: number | null, windMs: number | null, humidity: number | null = null) {
   if (temp === null) return null;
+  if (temp >= 26 && humidity !== null && humidity > 0) {
+    const rh = Math.min(100, humidity);
+    const tw =
+      temp * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
+      Math.atan(temp + rh) -
+      Math.atan(rh - 1.67633) +
+      0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) -
+      4.686035;
+    const f = -0.2442 + 0.55399 * tw + 0.45535 * temp - 0.0022 * tw * tw + 0.00278 * tw * temp + 3.0;
+    return Math.round(f * 10) / 10;
+  }
   if (windMs === null || temp > 10 || windMs < 1.3) return temp;
   const v = Math.pow(windMs * 3.6, 0.16);
   return Math.round((13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * temp * v) * 10) / 10;
@@ -116,6 +131,7 @@ export function conditionScore(input: {
   congest: string | null;
   temp: number | null;
   wind: number | null;
+  humidity?: number | null;
   precipNow: string | null;
   rainChanceSoon: number | null;
   pm10: number | null;
@@ -127,11 +143,12 @@ export function conditionScore(input: {
 
   const crowd = input.congest ? (CONGEST_SCORE[input.congest] ?? null) : null;
 
-  const feel = feelsLike(input.temp, input.wind);
+  const feel = feelsLike(input.temp, input.wind, input.humidity ?? null);
   let weather = tempScore(feel);
   const raining = input.precipNow && input.precipNow !== "없음";
   if (weather !== null) {
-    if (raining) weather = Math.max(0, weather - 60);
+    // 야외에서 지금 비·눈이 오면 날씨 점수는 최대 10점 (우천 취소·관람 불편)
+    if (raining) weather = input.indoor ? Math.max(0, weather - 60) : Math.min(10, Math.max(0, weather - 60));
     else if ((input.rainChanceSoon ?? 0) >= 60) weather = Math.max(0, weather - 35);
     else if ((input.rainChanceSoon ?? 0) >= 30) weather = Math.max(0, weather - 15);
     // 야외는 바람도 본다 (초속 5m 이상이면 체감보다 더 춥고 불편)
@@ -171,8 +188,10 @@ export function conditionScore(input: {
   const totalW = usable.reduce((s, p) => s + p.weight, 0) || 1;
   let score = Math.round(usable.reduce((s, p) => s + (p.score as number) * p.weight, 0) / totalW);
   // 하나라도 나쁘면 다른 게 좋아도 높은 등급을 못 받는다
-  // 20점 미만(혹한·폭우·매우 나쁜 공기 등) → 최대 49점(비추), 40점 미만 → 최대 69점(보통)
-  if (usable.some((p) => (p.score as number) < 20)) score = Math.min(score, 49);
+  // 날씨·대기질 20점 미만(혹한·폭우·매우 나쁜 공기 등) → 최대 49점(비추), 어느 항목이든 40점 미만 → 최대 69점(보통)
+  // 단, 혼잡도는 경기가 있으면 당연히 붐비므로 '비추'까지 끌어내리지는 않는다 (최대 69점)
+  const hard = usable.filter((p) => p.label !== "혼잡도");
+  if (hard.some((p) => (p.score as number) < 20)) score = Math.min(score, 49);
   else if (usable.some((p) => (p.score as number) < 40)) score = Math.min(score, 69);
   const grade = gradeOf(score);
   return { score, grade, parts };
@@ -195,6 +214,7 @@ export function checklist(input: {
   indoor: boolean;
   temp: number | null;
   wind: number | null;
+  humidity?: number | null;
   minTemp: number | null;
   rainChance: number | null;
   uv: string | null;
@@ -203,8 +223,12 @@ export function checklist(input: {
   sunset: string | null;
 }): CheckItem[] {
   const items: CheckItem[] = [];
-  const feel = feelsLike(input.temp, input.wind);
+  const feel = feelsLike(input.temp, input.wind, input.humidity ?? null);
   const cold = Math.min(feel ?? 99, input.minTemp ?? 99);
+  if (!input.indoor && feel !== null && feel >= 31)
+    items.push({ emoji: "🥤", label: "물 · 양산 · 쿨토시", reason: `체감 ${feel}℃ 폭염` });
+  else if (!input.indoor && feel !== null && feel >= 28)
+    items.push({ emoji: "💧", label: "물 넉넉히", reason: `체감 ${feel}℃` });
 
   if (!input.indoor) {
     if (cold <= 0) items.push({ emoji: "🧤", label: "핫팩 · 장갑 · 담요", reason: `최저 체감 ${cold}℃` });

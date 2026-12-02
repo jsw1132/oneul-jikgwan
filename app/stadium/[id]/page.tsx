@@ -310,6 +310,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     indoor: s.indoor,
     temp: v.temp,
     wind: v.wind,
+    humidity: v.humidity,
     minTemp: v.minTemp,
     rainChance: v.rain?.max ?? v.rainChanceSoon,
     uv: v.uv,

@@ -36,9 +36,9 @@ export async function getStadiumStats(days = 14): Promise<StadiumStat[]> {
   const sql = db();
   const areas = [...new Set(STADIUMS.map((s) => s.area))];
   const rows = await sql<
-    { area: string; congest_lvl: string | null; mid: number | null; temp: number | null; wind: number | null; precpt_type: string | null; pm10: number | null; pm25: number | null }[]
+    { area: string; congest_lvl: string | null; mid: number | null; temp: number | null; wind: number | null; humidity: number | null; precpt_type: string | null; pm10: number | null; pm25: number | null }[]
   >`
-    SELECT area, congest_lvl, (ppltn_min + ppltn_max) / 2.0 AS mid, temp, wind, precpt_type,
+    SELECT area, congest_lvl, (ppltn_min + ppltn_max) / 2.0 AS mid, temp, wind, humidity, precpt_type,
            NULLIF(pm10, 0) AS pm10, NULLIF(pm25, 0) AS pm25
     FROM snapshots
     WHERE area IN ${sql(areas)} AND ppltn_time > now() - make_interval(days => ${days})`;
@@ -55,6 +55,7 @@ export async function getStadiumStats(days = 14): Promise<StadiumStat[]> {
           congest: r.congest_lvl,
           temp: r.temp,
           wind: r.wind,
+          humidity: r.humidity,
           precipNow: r.precpt_type,
           rainChanceSoon: null,
           pm10: r.pm10,

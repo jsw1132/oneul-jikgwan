@@ -39,7 +39,8 @@ function g(
 
 export const GAMES: Game[] = [
   // ⚽ 서울월드컵경기장 (FC서울) — 2026-27 AFC 챔피언스리그 투 E조 6차전
-  g("sangam", "AFC 챔피언스리그 투", "2026-12-02", "19:00", "FC서울", "멜버른 빅토리", ["아시아 클럽대항전", "조별리그 최종전"]),
+  g("sangam", "AFC 챔피언스리그 투", "2026-12-02", "19:00", "FC서울", "멜버른 빅토리", ["아시아 클럽대항전", "조별리그 최종전", "16강 진출 결정전"],
+    "이 경기 결과로 16강 진출이 결정돼요"),
 
   // ⚽ 목동종합운동장 (서울 이랜드) — K리그2 승격 플레이오프 (90분 단판)
   g("mokdong", "K리그2 승격 준PO", "2026-12-02", "19:00", "서울 이랜드", "부산 아이파크", ["승격 PO", "단판 승부"],
@@ -80,7 +81,7 @@ export const GAMES: Game[] = [
 /**
  * 팀 순위 (2026.12.01 기준)
  * - V-리그: 공식 일정의 경기 결과로 승점을 계산
- * - KBL: 언론 보도 기준 상위권 팀만 표시 (삼성 개막 9연승·선두, SK 상위권)
+ * - KBL: 언론·중계 순위표 기준 (11월 중순: 삼성 1위, 정관장 2위, SK 3위, DB 4위)
  */
 export const STANDINGS: Record<string, { rank: number; of: number; note: string }> = {
   // 여자부
@@ -101,7 +102,9 @@ export const STANDINGS: Record<string, { rank: number; of: number; note: string 
   KB손해보험: { rank: 7, of: 7, note: "1승6패" },
   // KBL (확인된 상위권만)
   "서울 삼성": { rank: 1, of: 10, note: "선두 질주" },
-  "서울 SK": { rank: 3, of: 10, note: "상위권" },
+  "안양 정관장": { rank: 2, of: 10, note: "2위" },
+  "서울 SK": { rank: 3, of: 10, note: "3위" },
+  "원주 DB": { rank: 4, of: 10, note: "4위" },
 };
 
 /** 관중석 수 (공식/공개 자료 기준, 약수) */
@@ -114,18 +117,51 @@ export const CAPACITY: Record<string, number> = {
   jangchung: 4507,
 };
 
-/** 평일 보통 경기의 대략적인 관중 수 (예측 기준값) */
-const TYPICAL: Record<string, number> = {
-  "jamsil-baseball": 15000,
-  "jamsil-arena": 3000,
-  gocheok: 9000,
-  sangam: 8000,
-  mokdong: 3500,
-  jangchung: 2200,
+/**
+ * 홈팀 시즌 평균 관중 (예상 관중의 기준값, 공개 집계·보도 기준 근삿값)
+ * - SK: 2025-26 잠실학생체육관 평균 약 3,950명 / 삼성: 지난 시즌 리그 평균(약 3,000명) 아래, 올 시즌 선두 돌풍으로 상향
+ * - V-리그 평균 약 2,500명대 (GS칼텍스는 2025-26 챔프전 우승 효과로 조금 높게)
+ * - FC서울: K리그1 관중 1위 (주말 2만~3만5천), 이랜드: K리그2 목동 약 4,500명
+ * - KBO: LG 대부분 매진, 두산 1만8천, 키움 1만2천 (비시즌이라 현재는 쓰이지 않음)
+ */
+const TEAM_AVG: Record<string, number> = {
+  "서울 SK": 3950,
+  "서울 삼성": 3300, // 5시즌 연속 최하위였지만 올 시즌 선두 돌풍 + 잠실학생체육관 이전
+  GS칼텍스: 2800,
+  우리카드: 2300,
+  FC서울: 24000,
+  "서울 이랜드": 4500,
+  "LG 트윈스": 22000,
+  "두산 베어스": 18000,
+  "키움 히어로즈": 12000,
 };
 
+/** 요일 배수: 야외 대형 경기는 평일 낙폭이 크고, 실내 경기는 작다 */
+function dayFactor(gm: Game, outdoor: boolean) {
+  const wd = weekday(gm.date);
+  if (HOLIDAYS.has(gm.date)) return outdoor ? 1.15 : 1.3;
+  if (wd === 0 || wd === 6) return outdoor ? 1.05 : 1.15;
+  if (wd === 5) return outdoor ? 0.75 : 0.9;
+  return outdoor ? 0.6 : 0.8;
+}
+
+/** 대회·매치업 배수 */
+function matchFactor(gm: Game) {
+  const tags = gm.tags ?? [];
+  let f = 1;
+  if (tags.some((t) => t.includes("아시아"))) f *= 0.45; // ACL2 조별리그는 리그보다 관중이 적다
+  if (tags.some((t) => /PO|플레이오프/.test(t))) f *= 1.25;
+  if (tags.some((t) => /결정전/.test(t))) f *= 1.3;
+  if (tags.includes("S-더비")) f *= 1.35;
+  else if (tags.some((t) => t.includes("더비"))) f *= 1.15;
+  if (tags.some((t) => /리턴매치|챔피언/.test(t))) f *= 1.1;
+  if (tags.some((t) => /크리스마스|송년|신년/.test(t))) f *= 1.1;
+  return f;
+}
+
 /** 종목별 대략적인 경기 시간 (분) */
-const DURATION: Record<Sport, number> = { 야구: 200, 축구: 115, 농구: 120, 배구: 140 };
+// 2026 KBO는 피치클락 이후 평균 3시간 안팎
+const DURATION: Record<Sport, number> = { 야구: 185, 축구: 115, 농구: 120, 배구: 140 };
 
 const HOLIDAYS = new Set(["2026-12-25", "2027-01-01"]);
 
@@ -161,35 +197,41 @@ export function bigMatchIndex(gm: Game): BigMatch {
   const f: Factor[] = [{ label: "기본", points: 20 }];
   const wd = weekday(gm.date);
   const hour = Number(gm.time.slice(0, 2));
+  const holiday = HOLIDAYS.has(gm.date);
 
-  if (HOLIDAYS.has(gm.date)) f.push({ label: "공휴일", points: 25 });
-  else if (wd === 0 || wd === 6) f.push({ label: "주말 경기", points: 18 });
-  else if (wd === 5) f.push({ label: "금요일 저녁", points: 8 });
+  // 1) 언제: 쉬는 날일수록 관심·관중이 늘어난다
+  if (holiday) f.push({ label: "공휴일", points: 20 });
+  else if (wd === 0 || wd === 6) f.push({ label: "주말 경기", points: 15 });
+  else if (wd === 5) f.push({ label: "금요일 저녁", points: 6 });
+  if ((wd === 0 || wd === 6 || holiday) && hour >= 14 && hour <= 17) f.push({ label: "주말 낮 황금시간", points: 5 });
 
-  if ((wd === 0 || wd === 6 || HOLIDAYS.has(gm.date)) && hour >= 14 && hour <= 17)
-    f.push({ label: "주말 낮 황금시간", points: 5 });
-
+  // 2) 무엇이 걸렸나: 탈락·진출이 걸린 경기가 가장 크다
   for (const t of gm.tags ?? []) {
-    if (/더비/.test(t)) f.push({ label: t, points: t === "S-더비" ? 25 : 12 });
-    else if (/리턴매치/.test(t)) f.push({ label: t, points: 15 });
-    else if (/크리스마스|송년|신년/.test(t)) f.push({ label: t, points: 10 });
-    else if (/챔피언/.test(t)) f.push({ label: t, points: 8 });
-    else if (t === "승격 결정전") f.push({ label: t, points: 20 });
+    if (/진출 결정전|승격 결정전/.test(t)) f.push({ label: t, points: 30 });
     else if (/PO|플레이오프/.test(t)) f.push({ label: t, points: 25 });
+    else if (t === "S-더비") f.push({ label: t, points: 25 });
+    else if (/더비/.test(t)) f.push({ label: t, points: 12 });
     else if (/아시아/.test(t)) f.push({ label: t, points: 15 });
-    else if (/단판|최종전/.test(t)) f.push({ label: t, points: 8 });
+    else if (/리턴매치/.test(t)) f.push({ label: t, points: 12 });
+    else if (/단판/.test(t)) f.push({ label: t, points: 10 });
+    else if (/최종전/.test(t)) f.push({ label: t, points: 8 });
+    else if (/챔피언/.test(t)) f.push({ label: t, points: 6 });
+    // 크리스마스·연말연시는 공휴일 점수와 겹치지 않게 작게
+    else if (/크리스마스|송년|신년/.test(t)) f.push({ label: t, points: 6 });
   }
 
+  // 3) 누가 붙나: 순위
   const h = STANDINGS[gm.home];
   const a = STANDINGS[gm.away];
-  if (h && a && h.rank <= 2 && a.rank <= 2) f.push({ label: `1·2위 맞대결`, points: 15 });
+  if (h && a && h.rank <= 2 && a.rank <= 2) f.push({ label: "1·2위 맞대결", points: 15 });
   else if (h && a && h.rank <= 3 && a.rank <= 3) f.push({ label: "상위권 맞대결", points: 10 });
   else {
-    if (h && h.rank === 1) f.push({ label: `홈팀 ${h.rank}위(${h.note})`, points: 8 });
-    if (a && a.rank === 1) f.push({ label: `원정팀 ${a.rank}위(${a.note})`, points: 6 });
+    if (h && h.rank === 1) f.push({ label: `홈팀 1위(${h.note})`, points: 6 });
+    if (a && a.rank === 1) f.push({ label: `원정팀 1위(${a.note})`, points: 6 });
   }
+  if (a && a.rank === a.of) f.push({ label: "최하위 팀 상대", points: -5 });
 
-  const index = Math.min(100, f.reduce((s, x) => s + x.points, 0));
+  const index = Math.max(0, Math.min(100, f.reduce((s, x) => s + x.points, 0)));
   const level = index >= 70 ? "빅매치" : index >= 45 ? "주목" : "보통";
   const emoji = level === "빅매치" ? "🔥" : level === "주목" ? "⭐" : "🙂";
   return { index, level, emoji, factors: f };
@@ -217,9 +259,9 @@ export function planGame(gm: Game): GamePlan {
   const start = gameStart(gm);
   const end = new Date(start.getTime() + DURATION[s.sport] * 60_000);
   const cap = CAPACITY[gm.stadiumId];
-  // 평일 보통 경기 관중(기준값) × 빅매치 배수. 지수가 높을수록 가파르게 늘고, 좌석 수를 넘지 않는다.
-  const base = TYPICAL[gm.stadiumId];
-  const expected = base ? Math.min(cap, base * (0.6 + (big.index / 60) ** 2)) : null;
+  // 홈팀 시즌 평균 × 요일 배수 × 대회·매치업 배수 (좌석의 98%를 넘지 않음)
+  const base = TEAM_AVG[gm.home];
+  const expected = base ? Math.min(cap * 0.98, base * dayFactor(gm, !s.indoor) * matchFactor(gm)) : null;
   const round = (n: number) => Math.round(n / 100) * 100;
   const crowd =
     expected && cap
