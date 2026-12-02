@@ -83,28 +83,28 @@ export const GAMES: Game[] = [
  * - V-리그: 공식 일정의 경기 결과로 승점을 계산
  * - KBL: 언론·중계 순위표 기준 (11월 중순: 삼성 1위, 정관장 2위, SK 3위, DB 4위)
  */
-export const STANDINGS: Record<string, { rank: number; of: number; note: string }> = {
+export const STANDINGS: Record<string, { rank: number; of: number; note: string; league?: string }> = {
   // 여자부
-  GS칼텍스: { rank: 1, of: 7, note: "6승1패" },
-  한국도로공사: { rank: 2, of: 7, note: "6승2패" },
-  IBK기업은행: { rank: 3, of: 7, note: "5승3패" },
-  현대건설: { rank: 4, of: 7, note: "3승4패" },
-  정관장: { rank: 5, of: 7, note: "3승4패" },
-  흥국생명: { rank: 6, of: 7, note: "2승5패" },
-  SOOP: { rank: 7, of: 7, note: "1승7패" },
+  GS칼텍스: { rank: 1, of: 7, note: "6승1패", league: "V-리그 여자부" },
+  한국도로공사: { rank: 2, of: 7, note: "6승2패", league: "V-리그 여자부" },
+  IBK기업은행: { rank: 3, of: 7, note: "5승3패", league: "V-리그 여자부" },
+  현대건설: { rank: 4, of: 7, note: "3승4패", league: "V-리그 여자부" },
+  정관장: { rank: 5, of: 7, note: "3승4패", league: "V-리그 여자부" },
+  흥국생명: { rank: 6, of: 7, note: "2승5패", league: "V-리그 여자부" },
+  SOOP: { rank: 7, of: 7, note: "1승7패", league: "V-리그 여자부" },
   // 남자부
-  삼성화재: { rank: 1, of: 7, note: "6승2패" },
-  현대캐피탈: { rank: 2, of: 7, note: "5승3패" },
-  한국전력: { rank: 3, of: 7, note: "5승3패" },
-  대한항공: { rank: 4, of: 7, note: "4승3패" },
-  우리카드: { rank: 5, of: 7, note: "3승4패" },
-  OK저축은행: { rank: 6, of: 7, note: "2승5패" },
-  KB손해보험: { rank: 7, of: 7, note: "1승6패" },
+  삼성화재: { rank: 1, of: 7, note: "6승2패", league: "V-리그 남자부" },
+  현대캐피탈: { rank: 2, of: 7, note: "5승3패", league: "V-리그 남자부" },
+  한국전력: { rank: 3, of: 7, note: "5승3패", league: "V-리그 남자부" },
+  대한항공: { rank: 4, of: 7, note: "4승3패", league: "V-리그 남자부" },
+  우리카드: { rank: 5, of: 7, note: "3승4패", league: "V-리그 남자부" },
+  OK저축은행: { rank: 6, of: 7, note: "2승5패", league: "V-리그 남자부" },
+  KB손해보험: { rank: 7, of: 7, note: "1승6패", league: "V-리그 남자부" },
   // KBL (확인된 상위권만)
-  "서울 삼성": { rank: 1, of: 10, note: "선두 질주" },
-  "안양 정관장": { rank: 2, of: 10, note: "2위" },
-  "서울 SK": { rank: 3, of: 10, note: "3위" },
-  "원주 DB": { rank: 4, of: 10, note: "4위" },
+  "서울 삼성": { rank: 1, of: 10, note: "선두 질주", league: "KBL" },
+  "안양 정관장": { rank: 2, of: 10, note: "2위", league: "KBL" },
+  "서울 SK": { rank: 3, of: 10, note: "3위", league: "KBL" },
+  "원주 DB": { rank: 4, of: 10, note: "4위", league: "KBL" },
 };
 
 /** 관중석 수 (공식/공개 자료 기준, 약수) */
@@ -193,7 +193,7 @@ export function gameLabel(gm: Game) {
  * 빅매치 지수 (0~100)
  * 요일·공휴일 / 시작 시간 / 라이벌·특별 매치 / 순위 / 연말연시를 점수로 더한다.
  */
-export function bigMatchIndex(gm: Game): BigMatch {
+export function bigMatchIndex(gm: Game, fav?: string | null): BigMatch {
   const f: Factor[] = [{ label: "기본", points: 20 }];
   const wd = weekday(gm.date);
   const hour = Number(gm.time.slice(0, 2));
@@ -231,10 +231,38 @@ export function bigMatchIndex(gm: Game): BigMatch {
   }
   if (a && a.rank === a.of) f.push({ label: "최하위 팀 상대", points: -5 });
 
+  // 4) 내 팀: 고른 팀의 경기, 그리고 내 팀 순위에 영향을 주는 경쟁 팀들의 경기
+  if (fav) f.push(...favFactors(gm, fav));
+
   const index = Math.max(0, Math.min(100, f.reduce((s, x) => s + x.points, 0)));
   const level = index >= 70 ? "빅매치" : index >= 45 ? "주목" : "보통";
   const emoji = level === "빅매치" ? "🔥" : level === "주목" ? "⭐" : "🙂";
   return { index, level, emoji, factors: f };
+}
+
+/** 내 팀 가점: 내 팀 경기 +25, 순위 맞대결 +10 / 내 팀 바로 위·아래(2계단 안) 팀 경기 +8, 둘 다면 +12 */
+export function favFactors(gm: Game, fav: string): Factor[] {
+  const out: Factor[] = [];
+  const mine = gm.home === fav || gm.away === fav;
+  const me = STANDINGS[fav];
+  const near = (t: string) => {
+    const x = STANDINGS[t];
+    return !!(me && x && x.league === me.league && t !== fav && Math.abs(x.rank - me.rank) <= 2);
+  };
+  if (mine) {
+    out.push({ label: "❤️ 내 팀 경기", points: 25 });
+    const opp = gm.home === fav ? gm.away : gm.home;
+    if (near(opp)) out.push({ label: `❤️ 순위 맞대결 (${me!.rank}위 vs ${STANDINGS[opp].rank}위)`, points: 10 });
+  } else {
+    const h = near(gm.home);
+    const a = near(gm.away);
+    if (h && a) out.push({ label: `❤️ 내 팀(${me!.rank}위) 순위 경쟁팀끼리`, points: 12 });
+    else if (h || a) {
+      const t = h ? gm.home : gm.away;
+      out.push({ label: `❤️ 내 팀(${me!.rank}위) 순위 경쟁팀 ${STANDINGS[t].rank}위 경기`, points: 8 });
+    }
+  }
+  return out;
 }
 
 export type GamePlan = {
@@ -253,9 +281,9 @@ export type GamePlan = {
   tips: string[];
 };
 
-export function planGame(gm: Game): GamePlan {
+export function planGame(gm: Game, fav?: string | null): GamePlan {
   const s = STADIUMS.find((x) => x.id === gm.stadiumId)!;
-  const big = bigMatchIndex(gm);
+  const big = bigMatchIndex(gm, fav);
   const start = gameStart(gm);
   const end = new Date(start.getTime() + DURATION[s.sport] * 60_000);
   const cap = CAPACITY[gm.stadiumId];
@@ -295,10 +323,10 @@ export function planGame(gm: Game): GamePlan {
 }
 
 /** 앞으로의 경기 (진행 중인 경기 포함) */
-export function upcomingGames(opts: { stadiumId?: string; limit?: number; now?: number } = {}) {
+export function upcomingGames(opts: { stadiumId?: string; limit?: number; now?: number; fav?: string | null } = {}) {
   const now = opts.now ?? Date.now();
   return GAMES.filter((gm) => !opts.stadiumId || gm.stadiumId === opts.stadiumId)
-    .map(planGame)
+    .map((gm) => planGame(gm, opts.fav))
     .filter((p) => p.end.getTime() > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime())
     .slice(0, opts.limit ?? 50);

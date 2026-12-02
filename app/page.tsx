@@ -10,6 +10,7 @@ import {
   LEVEL_STYLE,
 } from "@/components/GameBlocks";
 import StadiumMap from "@/components/StadiumMap";
+import FavPicker from "@/components/FavPicker";
 import LiveBadge from "@/components/LiveBadge";
 import TeamBadge from "@/components/TeamBadge";
 import { GameConditionCard } from "@/components/TodayGames";
@@ -19,6 +20,7 @@ import { gameCondition } from "@/lib/gamecond";
 import { currentTime, gameLabel, upcomingGames } from "@/lib/games";
 import { CONGEST_STYLE, GRADE_STYLE } from "@/lib/score";
 import { STADIUMS } from "@/lib/stadiums";
+import { getFav } from "@/lib/fav";
 import { team } from "@/lib/teams";
 import {
   buildView,
@@ -136,7 +138,8 @@ async function Overview() {
   }
 
   const now = currentTime();
-  const all = upcomingGames({ limit: 100, now });
+  const fav = await getFav();
+  const all = upcomingGames({ limit: 100, now, fav });
   const kday = (d: Date | number) =>
     new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
   const today = kday(now);
@@ -201,6 +204,8 @@ async function Overview() {
         )}
       </section>
 
+      <FavSection fav={fav} all={all} now={now} />
+
       <section aria-label="경기장 실시간 상태">
         <h2 className="font-display text-2xl">경기장 실시간 상태</h2>
         <p className="mt-1 text-sm text-mute">
@@ -261,6 +266,58 @@ async function Overview() {
   );
 }
 
+async function FavSlot() {
+  return <FavPicker current={await getFav()} />;
+}
+
+/** 내 팀 맞춤 추천: 내 팀 경기 + 내 팀 순위 경쟁 팀 경기 (내 팀 가점이 붙은 경기만) */
+function FavSection({ fav, all, now }: { fav: string | null; all: ReturnType<typeof upcomingGames>; now: number }) {
+  if (!fav) {
+    return (
+      <section className="rounded-2xl border border-dashed border-rose-300 bg-white px-5 py-4 text-sm">
+        <b>❤️ 응원하는 팀이 있나요?</b>{" "}
+        <span className="text-mute">
+          위의 <b className="text-ink">내 팀 고르기</b>를 누르면 내 팀 경기와 순위 경쟁 경기에 가점을 줘서 나에게 맞는 경기를 먼저 추천해요.
+        </span>
+      </section>
+    );
+  }
+  const mine = all
+    .filter((p) => p.big.factors.some((f) => f.label.startsWith("❤️")))
+    .sort((a, b) => b.big.index - a.big.index || a.start.getTime() - b.start.getTime())
+    .slice(0, 4);
+  const t = team(fav);
+  return (
+    <section aria-label="내 팀 맞춤 추천">
+      <h2 className="flex items-center gap-2 font-display text-2xl">
+        <TeamBadge name={fav} size="sm" /> {t.name} 팬 맞춤 추천
+      </h2>
+      <p className="mt-1 text-sm text-mute">
+        빅매치 지수에 내 팀 가점을 더했어요: 내 팀 경기 +25 · 순위 맞대결 +10 · 내 팀 바로 위아래(2계단 안) 팀 경기 +8 (둘 다면 +12)
+      </p>
+      {mine.length ? (
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {mine.map((p) => (
+            <div key={p.game.id}>
+              <GameTicket p={p} now={now} />
+              <p className="mt-1 px-1 text-xs text-rose-700">
+                {p.big.factors
+                  .filter((f) => f.label.startsWith("❤️"))
+                  .map((f) => `${f.label} +${f.points}`)
+                  .join(" · ")}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-2xl border border-line bg-white p-5 text-sm text-mute">
+          지금 등록된 서울 경기 중엔 {t.name} 경기나 순위 경쟁 경기가 없어요 (비시즌이거나 서울 원정 일정이 없어요). 일정이 생기면 여기에 먼저 보여줄게요.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8">
@@ -274,6 +331,9 @@ export default function Home() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 whitespace-nowrap sm:gap-3">
+          <Suspense fallback={null}>
+            <FavSlot />
+          </Suspense>
           <Suspense fallback={null}>
             <LiveBadge />
           </Suspense>

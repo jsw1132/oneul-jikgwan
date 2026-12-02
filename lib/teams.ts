@@ -104,3 +104,59 @@ export function bandBg(names: string[]) {
   const t = ts[0];
   return `linear-gradient(105deg, ${t.color} 0 70%, ${t.accent} 70% 72%, color-mix(in srgb, ${t.color} 70%, #000) 72%)`;
 }
+
+/** 내 팀 고르기 목록 (서울 연고 팀을 먼저) */
+export const TEAM_GROUPS: { sport: string; emoji: string; seoul: string[]; others: string[] }[] = [
+  { sport: "야구", emoji: "⚾", seoul: ["LG 트윈스", "두산 베어스", "키움 히어로즈"], others: [] },
+  { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: ["부산 아이파크"] },
+  {
+    sport: "농구",
+    emoji: "🏀",
+    seoul: ["서울 SK", "서울 삼성"],
+    others: ["안양 정관장", "원주 DB", "부산 KCC", "수원 KT", "고양 소노", "울산 현대모비스", "창원 LG", "대구 한국가스공사"],
+  },
+  {
+    sport: "배구",
+    emoji: "🏐",
+    seoul: ["우리카드", "GS칼텍스"],
+    others: [
+      "삼성화재", "현대캐피탈", "한국전력", "대한항공", "OK저축은행", "KB손해보험",
+      "한국도로공사", "IBK기업은행", "현대건설", "정관장", "흥국생명", "SOOP",
+    ],
+  },
+];
+
+export const ALL_TEAMS = TEAM_GROUPS.flatMap((g) => [...g.seoul, ...g.others]);
+
+/** 팀 이름이 목록에 있는지 (쿠키 값 검증) */
+export function isTeam(name: string | null | undefined): name is string {
+  return !!name && ALL_TEAMS.includes(name);
+}
+
+/**
+ * 서울 팀 공식 채널 (2026.12 직접 확인한 주소만)
+ * 확인하지 못한 채널은 넣지 않고, 대신 네이버 검색 링크를 보여준다.
+ */
+export const TEAM_LINKS: Record<string, { home?: string; instagram?: string; youtube?: string }> = {
+  "LG 트윈스": {
+    home: "https://www.lgtwins.com",
+    instagram: "https://www.instagram.com/lgtwinsbaseballclub/",
+    youtube: "https://www.youtube.com/LGTwinsTV",
+  },
+  "두산 베어스": { home: "https://www.doosanbears.com", instagram: "https://www.instagram.com/doosanbears.1982/" },
+  "키움 히어로즈": { home: "https://www.heroesbaseball.co.kr", instagram: "https://www.instagram.com/heroesbaseballclub/" },
+  FC서울: { home: "https://www.fcseoul.com", instagram: "https://www.instagram.com/fcseoul/" },
+  "서울 이랜드": {
+    home: "https://www.seoulelandfc.com",
+    instagram: "https://www.instagram.com/seouleland/",
+    youtube: "https://www.youtube.com/@seouleland",
+  },
+  "서울 SK": { home: "https://www.sksports.net/Knights" },
+  "서울 삼성": { home: "https://thunders.kbl.or.kr" },
+  우리카드: {},
+  GS칼텍스: { instagram: "https://www.instagram.com/gscaltexkixx/" },
+};
+
+export function teamSearchUrl(name: string) {
+  return `https://search.naver.com/search.naver?query=${encodeURIComponent(`${name} 공식 인스타그램`)}`;
+}

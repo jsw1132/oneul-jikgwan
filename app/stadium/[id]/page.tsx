@@ -9,6 +9,8 @@ import CongestAlert from "@/components/CongestAlert";
 import Tabs from "@/components/Tabs";
 import TeamBadge from "@/components/TeamBadge";
 import { bandBg } from "@/lib/teams";
+import { getFav } from "@/lib/fav";
+import TeamChannels from "@/components/TeamChannels";
 import { gameCondition } from "@/lib/gamecond";
 import CrowdChart, { type CrowdPoint } from "@/components/CrowdChart";
 import TransportMap from "@/components/TransportMap";
@@ -244,7 +246,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 
   // 경기 일정 · 빅매치 지수
   const t0 = currentTime();
-  const plans = upcomingGames({ stadiumId: s.id, limit: 8, now: t0 });
+  const fav = await getFav();
+  const plans = upcomingGames({ stadiumId: s.id, limit: 8, now: t0, fav });
   const next = plans[0] ?? null;
   const near = (t: Date, at: Date) =>
     Math.abs(t.getTime() - at.getTime()) <= 30 * 60_000;
@@ -255,7 +258,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const neighbors = STADIUMS.filter((x) => x.area === s.area && x.id !== s.id)
     .map((x) => ({
       s: x,
-      p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0 })[0],
+      p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0, fav })[0],
     }))
     .filter((x) => x.p);
   const gameStats = await getGameDayStats(s.id).catch(() => []);
@@ -265,7 +268,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   // 경기 반영 예측: 서울시 AI 예측은 경기 일정을 모르므로, 같은 구역 경기의 예상 관중을 시간대별로 더한다
   // 입장 90분 전부터 서서히 늘고, 경기 중 최대, 종료 후 40분 동안 빠진다
   const areaGames = STADIUMS.filter((x) => x.area === s.area).flatMap((x) =>
-    upcomingGames({ stadiumId: x.id, limit: 3, now: t0 }),
+    upcomingGames({ stadiumId: x.id, limit: 3, now: t0, fav }),
   );
   const bump = (ts: number) =>
     areaGames.reduce((sum, g) => {
@@ -315,7 +318,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     );
   const todayPlan =
     GAMES.filter((gm) => gm.stadiumId === s.id)
-      .map(planGame)
+      .map((gm) => planGame(gm, fav))
       .find(
         (pl) =>
           pl.start.getTime() - 6 * 3600_000 < t0 &&
@@ -891,6 +894,13 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                       </p>
                     )}
                   </div>
+                </Section>
+
+                <Section title="📣 홈팀 공식 채널">
+                  <p className="mb-3 text-sm text-mute">
+                    선발 명단·이벤트·티켓 오픈 소식은 구단 공식 채널이 가장 빨라요.
+                  </p>
+                  <TeamChannels teams={s.teams} />
                 </Section>
               </>
             ),
