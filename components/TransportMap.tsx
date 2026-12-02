@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useFreshMount } from "./useFreshMount";
 import type { TransportMapData } from "./TransportMapInner";
 
 const Inner = dynamic(() => import("./TransportMapInner"), {
@@ -9,7 +10,9 @@ const Inner = dynamic(() => import("./TransportMapInner"), {
 });
 
 export default function TransportMap({ data }: { data: TransportMapData }) {
-  return <Inner data={data} />;
+  const { ready, key } = useFreshMount();
+  if (!ready) return <div className="h-full w-full animate-pulse bg-gray-100" />;
+  return <Inner key={key} data={data} />;
 }
 
 export type { TransportMapData };
