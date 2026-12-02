@@ -21,6 +21,7 @@ const T: Record<string, Team> = {
   FC서울: { short: "서울", color: "#b8001f", accent: "#111111" },
   "서울 이랜드": { short: "E", color: "#13284c", accent: "#c8a24a" },
   "부산 아이파크": { short: "부산", color: "#d71920", accent: "#1d1d1b" },
+  대구FC: { short: "대구", color: "#2a9fd6", accent: "#0d2240" },
   "멜버른 빅토리": { short: "MV", color: "#0b1f4b", accent: "#b9b9b9" },
   "대구·화성 승자": { short: "?", color: "#9aa5a0", accent: "#9aa5a0" },
   // 🏀 KBL
@@ -108,7 +109,7 @@ export function bandBg(names: string[]) {
 /** 내 팀 고르기 목록 (서울 연고 팀을 먼저) */
 export const TEAM_GROUPS: { sport: string; emoji: string; seoul: string[]; others: string[] }[] = [
   { sport: "야구", emoji: "⚾", seoul: ["LG 트윈스", "두산 베어스", "키움 히어로즈"], others: [] },
-  { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: ["부산 아이파크"] },
+  { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: ["대구FC", "부산 아이파크"] },
   {
     sport: "농구",
     emoji: "🏀",

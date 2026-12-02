@@ -18,6 +18,16 @@ export type Game = {
   tags?: string[];
   /** 조건부 경기 등 안내 문구 */
   note?: string;
+  /** 끝난 경기 결과 (예: "2-2 무 · 16강 진출") */
+  result?: string;
+  /** 실제 관중 (전광판·공식 발표) — 예측 검증용 */
+  actual?: number;
+  /** 실제 관중을 알기 전 이 사이트가 내놓았던 예상 관중 (보정 전 모델) */
+  predictedBefore?: number;
+  /** 실제 관중 출처 */
+  actualSource?: string;
+  /** 실제와 비교해서 계산식을 어떻게 고쳤는지 */
+  calibration?: string;
 };
 
 const KBL = "KBL 정규리그";
@@ -39,14 +49,30 @@ function g(
 
 export const GAMES: Game[] = [
   // ⚽ 서울월드컵경기장 (FC서울) — 2026-27 AFC 챔피언스리그 투 E조 6차전
-  g("sangam", "AFC 챔피언스리그 투", "2026-12-02", "19:00", "FC서울", "멜버른 빅토리", ["아시아 클럽대항전", "조별리그 최종전", "16강 진출 결정전"],
-    "이 경기 결과로 16강 진출이 결정돼요"),
+  {
+    ...g("sangam", "AFC 챔피언스리그 투", "2026-12-02", "19:00", "FC서울", "멜버른 빅토리", ["아시아 클럽대항전", "조별리그 최종전", "16강 진출 결정전"],
+      "이 경기 결과로 16강 진출이 결정돼요"),
+    result: "2-2 무승부 · 조 2위로 16강 진출",
+    actual: 3223,
+    predictedBefore: 8400,
+    actualSource: "경기장 전광판 (직접 촬영, 20:35)",
+    calibration:
+      "아시아 대회 평일 경기는 리그보다 관중이 훨씬 적어서 배수를 0.45 → 0.25로 낮추고, 아시아 조별리그엔 '결정전' 가산을 뺐어요.",
+  },
 
   // ⚽ 목동종합운동장 (서울 이랜드) — K리그2 승격 플레이오프 (90분 단판)
-  g("mokdong", "K리그2 승격 준PO", "2026-12-02", "19:00", "서울 이랜드", "부산 아이파크", ["승격 PO", "단판 승부"],
-    "3위 이랜드는 비겨도 다음 라운드 진출"),
-  g("mokdong", "K리그2 승격 PO", "2026-12-05", "16:30", "서울 이랜드", "대구·화성 승자", ["승격 PO", "단판 승부", "승격 결정전"],
-    "12/2 준PO에서 이랜드가 올라가면 목동에서 열려요 (정규리그 상위 팀 홈)"),
+  {
+    ...g("mokdong", "K리그2 승격 준PO", "2026-12-02", "19:00", "서울 이랜드", "부산 아이파크", ["승격 PO", "단판 승부"],
+      "3위 이랜드는 비겨도 다음 라운드 진출"),
+    result: "1-1 무승부 · 이랜드 PO 진출",
+    actual: 5126,
+    predictedBefore: 3400,
+    actualSource: "현장 관중 발표",
+    calibration:
+      "승격 플레이오프는 평일 저녁이어도 관중이 거의 줄지 않아서, 플레이오프 경기는 평일 배수를 0.6 → 0.9로 올렸어요. (주말 12/5 PO 예측은 그대로)",
+  },
+  g("mokdong", "K리그2 승격 PO", "2026-12-05", "16:30", "서울 이랜드", "대구FC", ["승격 PO", "단판 승부", "승격 결정전"],
+    "준PO에서 부산과 1-1로 비겨 정규리그 3위 이랜드가 올라왔어요. 비기면 이랜드가 승강 PO로 가요"),
 
   // 🏀 잠실학생체육관 (SK · 삼성 홈)
   g("jamsil-arena", KBL, "2026-12-09", "19:00", "서울 삼성", "부산 KCC", ["디펜딩 챔피언 방문"]),
@@ -149,9 +175,13 @@ function dayFactor(gm: Game, outdoor: boolean) {
 function matchFactor(gm: Game) {
   const tags = gm.tags ?? [];
   let f = 1;
-  if (tags.some((t) => t.includes("아시아"))) f *= 0.45; // ACL2 조별리그는 리그보다 관중이 적다
+  const asia = tags.some((t) => t.includes("아시아"));
+  // ACL2는 리그보다 관중이 훨씬 적다. 처음엔 ×0.45로 잡았는데(예상 8,400명),
+  // 12/2 FC서울-멜버른 실제 관중이 3,223명(전광판)이어서 ×0.25로 보정했다 (보정 후 약 3,600명).
+  // 아시아 대회 조별리그는 '결정전'이어도 관중이 크게 늘지 않아 결정전 배수를 적용하지 않는다.
+  if (asia) f *= 0.25;
   if (tags.some((t) => /PO|플레이오프/.test(t))) f *= 1.25;
-  if (tags.some((t) => /결정전/.test(t))) f *= 1.3;
+  if (!asia && tags.some((t) => /결정전/.test(t))) f *= 1.3;
   if (tags.includes("S-더비")) f *= 1.35;
   else if (tags.some((t) => t.includes("더비"))) f *= 1.15;
   if (tags.some((t) => /리턴매치|챔피언/.test(t))) f *= 1.1;
@@ -289,7 +319,10 @@ export function planGame(gm: Game, fav?: string | null): GamePlan {
   const cap = CAPACITY[gm.stadiumId];
   // 홈팀 시즌 평균 × 요일 배수 × 대회·매치업 배수 (좌석의 98%를 넘지 않음)
   const base = TEAM_AVG[gm.home];
-  const expected = base ? Math.min(cap * 0.98, base * dayFactor(gm, !s.indoor) * matchFactor(gm)) : null;
+  // 플레이오프는 평일이어도 관중이 거의 줄지 않는다 (12/2 이랜드 준PO 평일 5,126명으로 확인)
+  const isPO = (gm.tags ?? []).some((t) => /PO|플레이오프/.test(t));
+  const day = isPO ? Math.max(dayFactor(gm, !s.indoor), 0.9) : dayFactor(gm, !s.indoor);
+  const expected = base ? Math.min(cap * 0.98, base * day * matchFactor(gm)) : null;
   const round = (n: number) => Math.round(n / 100) * 100;
   const crowd =
     expected && cap

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ScatterPlot } from "@/components/InsightCharts";
 import { getCollectStats } from "@/lib/data";
-import { bigMatchIndex, GAMES } from "@/lib/games";
+import { bigMatchIndex, GAMES, planGame } from "@/lib/games";
 import {
   correlation,
   getGameChecks,
@@ -119,6 +119,12 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
     const xs = done.filter((c) => b.f(c.big_index)).map((c) => c.ratio!);
     return { label: b.label, n: xs.length, mean: meanOf(xs) };
   });
+  const verified = GAMES.filter((g) => g.actual && g.predictedBefore).map((g) => ({
+    g,
+    now: planGame(g).crowd,
+    chk: checks.find((c) => c.id === g.id),
+    area: STADIUMS.find((x) => x.id === g.stadiumId)?.area,
+  }));
   const upcomingBig = GAMES.map((g) => ({ g, b: bigMatchIndex(g) }))
     .sort((a, b) => b.b.index - a.b.index)
     .slice(0, 3);
@@ -130,6 +136,56 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
         {since ? ` (${since.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" })}부터 15분마다)` : ""}. 기록이 쌓일수록
         아래 분석이 더 정확해져요.
       </p>
+
+      {/* 예측 vs 실제 */}
+      <Card
+        title="✅ 예측 vs 실제 검증"
+        sub="이 사이트가 경기 전에 내놓은 예상 관중을 실제 관중(전광판)과 비교하고, 틀린 만큼 계산식을 고쳤어요"
+      >
+        <div className="space-y-4">
+          {verified.map(({ g, now, chk, area }) => (
+            <div key={g.id} className="rounded-xl bg-paper p-4">
+              <p className="font-bold">
+                {g.home} vs {g.away}{" "}
+                <span className="text-sm font-normal text-mute">
+                  {g.date.slice(5).replace("-", "/")} {g.time} · {g.league}
+                </span>
+              </p>
+              {g.result && <p className="text-sm text-mute">{g.result}</p>}
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-white p-3">
+                  <p className="text-xs text-mute">보정 전 예측</p>
+                  <p className="font-display text-2xl text-flag line-through decoration-2">{g.predictedBefore?.toLocaleString()}</p>
+                </div>
+                <div className="rounded-lg bg-white p-3 ring-2 ring-ink">
+                  <p className="text-xs text-mute">실제 관중</p>
+                  <p className="font-display text-2xl">{g.actual!.toLocaleString()}</p>
+                </div>
+                <div className="rounded-lg bg-white p-3">
+                  <p className="text-xs text-mute">보정 후 예측</p>
+                  <p className="font-display text-2xl text-turf">{now ? `${now.min.toLocaleString()}~${now.max.toLocaleString()}` : "-"}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-sm">
+                처음 예측은 실제보다{" "}
+                <b>
+                  {g.predictedBefore! > g.actual!
+                    ? `${(g.predictedBefore! / g.actual!).toFixed(1)}배 많았어요`
+                    : `${Math.round((1 - g.predictedBefore! / g.actual!) * 100)}% 적었어요`}
+                </b>
+                . {g.calibration}
+              </p>
+              {chk && chk.peak !== null && (
+                <p className="mt-1 text-sm text-mute">
+                  같은 날 주변 「{area}」 실시간 인구는 최대 {chk.peak.toLocaleString()}명
+                  {chk.usual ? ` (평소 같은 시간 ${chk.usual.toLocaleString()}명, ${chk.ratio}배)` : ""}로, 관중이 적었던 만큼 크게 늘지 않았어요.
+                </p>
+              )}
+              <p className="mt-1 text-xs text-mute">실제 관중 출처: {g.actualSource}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       {/* 26 */}
       <Card title="🗓️ 요일 × 시간대 혼잡 지도" sub="최근 4주 동안 같은 요일·같은 시간에 평균 몇 명이 있었는지 (진할수록 붐빔)">
