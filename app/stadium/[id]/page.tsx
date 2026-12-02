@@ -360,7 +360,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             </h1>
             <p className="mt-2 font-semibold">{s.teams.join(" · ")} 홈</p>
           </div>
-          <div className="flex shrink-0 -space-x-3">
+          <div className="flex shrink-0 -space-x-1.5 sm:hidden">
+            {s.teams.map((t) => (
+              <TeamBadge key={t} name={t} size="sm" />
+            ))}
+          </div>
+          <div className="hidden shrink-0 -space-x-3 sm:flex">
             {s.teams.map((t) => (
               <TeamBadge
                 key={t}
