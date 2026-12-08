@@ -1075,7 +1075,7 @@ async function Detail({
                       )}
                     </div>
                     <div>
-                      <h3 className="font-bold">🅿️ 주차장</h3>
+                      <h3 className="font-bold">주차장</h3>
                       {parkList.length ? (
                         <ul className="mt-2 space-y-1 text-sm">
                           {parkList.slice(0, 8).map((p) => (

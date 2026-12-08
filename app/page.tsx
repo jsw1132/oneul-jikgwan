@@ -337,15 +337,6 @@ export default function Home() {
           <Suspense fallback={null}>
             <Today />
           </Suspense>
-          <Link href="/about" className="rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-semibold hover:border-ink">
-            서비스 소개
-          </Link>
-          <Link
-            href="/insights"
-            className="rounded-full border border-seat px-3.5 py-1.5 text-sm font-semibold text-seat hover:bg-seat hover:text-white"
-          >
-            인사이트
-          </Link>
         </div>
       </header>
       <Suspense
