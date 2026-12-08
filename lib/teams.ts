@@ -106,25 +106,12 @@ export function bandBg(names: string[]) {
   return `linear-gradient(105deg, ${t.color} 0 70%, ${t.accent} 70% 72%, color-mix(in srgb, ${t.color} 70%, #000) 72%)`;
 }
 
-/** 내 팀 고르기 목록 (서울 연고 팀을 먼저) */
+/** 내 팀 고르기 목록: 서울 홈 경기를 치르는 팀만 */
 export const TEAM_GROUPS: { sport: string; emoji: string; seoul: string[]; others: string[] }[] = [
   { sport: "야구", emoji: "⚾", seoul: ["LG 트윈스", "두산 베어스", "키움 히어로즈"], others: [] },
-  { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: ["대구FC", "부산 아이파크"] },
-  {
-    sport: "농구",
-    emoji: "🏀",
-    seoul: ["서울 SK", "서울 삼성"],
-    others: ["안양 정관장", "원주 DB", "부산 KCC", "수원 KT", "고양 소노", "울산 현대모비스", "창원 LG", "대구 한국가스공사"],
-  },
-  {
-    sport: "배구",
-    emoji: "🏐",
-    seoul: ["우리카드", "GS칼텍스"],
-    others: [
-      "삼성화재", "현대캐피탈", "한국전력", "대한항공", "OK저축은행", "KB손해보험",
-      "한국도로공사", "IBK기업은행", "현대건설", "정관장", "흥국생명", "SOOP",
-    ],
-  },
+  { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: [] },
+  { sport: "농구", emoji: "🏀", seoul: ["서울 SK", "서울 삼성"], others: [] },
+  { sport: "배구", emoji: "🏐", seoul: ["우리카드", "GS칼텍스"], others: [] },
 ];
 
 export const ALL_TEAMS = TEAM_GROUPS.flatMap((g) => [...g.seoul, ...g.others]);

@@ -746,11 +746,7 @@ async function Detail({
                           })}
                       </ul>
                     ) : (
-                      <p className="mt-1 text-sm text-mute">
-                        경기가 끝나면 경기 시간 앞뒤 최대 인구를 경기 없는 날
-                        같은 시간 평균과 비교해 여기에 쌓아요. 빅매치 지수가
-                        실제로 맞는지도 확인할 수 있어요.
-                      </p>
+                      <p className="mt-1 text-sm text-mute">아직 기록이 없어요.</p>
                     )}
                   </div>
                 </Section>
@@ -782,11 +778,8 @@ async function Detail({
                               : "📊 오늘은 이 경기장에 경기가 없어요"}
                           </p>
                           <p className="mt-1 text-sm text-gray-600">
-                            경기 날엔 예상 종료 시각과 실시간 지하철·버스 탑승
-                            몰림, 열차 도착, 도로 상황을 합쳐서 &quot;지금
-                            나가세요 / 몇 분 기다리세요&quot;를 알려드려요.
                             {next
-                              ? ` 다음 경기(${gameLabel(next.game)})는 ${hm(next.end)}쯤 끝나고, ${hm(next.exitRush.to)} 이후에 나가면 덜 붐빌 거예요.`
+                              ? `다음 경기(${gameLabel(next.game)})는 ${hm(next.end)}쯤 끝나고, ${hm(next.exitRush.to)} 이후에 나가면 덜 붐빌 거예요.`
                               : ""}
                           </p>
                         </>
@@ -892,9 +885,6 @@ async function Detail({
                 </Section>
 
                 <Section title="홈팀 공식 채널">
-                  <p className="mb-3 text-sm text-mute">
-                    선발 명단·이벤트·티켓 오픈 소식은 구단 공식 채널이 가장 빨라요.
-                  </p>
                   <TeamChannels teams={s.teams} />
                 </Section>
               </>

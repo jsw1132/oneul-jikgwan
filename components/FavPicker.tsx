@@ -51,15 +51,12 @@ export default function FavPicker({ current }: { current: string | null }) {
       </button>
       {open && (
         <div className="absolute left-0 top-full z-[1000] mt-2 w-[min(92vw,560px)] rounded-2xl border border-line bg-white p-4 whitespace-normal shadow-xl">
-          <p className="font-bold">❤️ 응원하는 팀을 골라주세요</p>
-          <p className="mt-0.5 text-xs text-mute">
-            내 팀 경기와, 내 팀 순위에 영향을 주는 경쟁 팀 경기의 빅매치 지수가 올라가요. 이 기기에만 저장돼요.
-          </p>
+          <p className="font-bold">응원하는 팀</p>
           <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto">
             {TEAM_GROUPS.map((g) => (
               <div key={g.sport}>
                 <p className="text-xs font-semibold text-mute">
-                  {g.emoji} {g.sport}
+                  {g.sport}
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {[...g.seoul, ...g.others].map((n) => (

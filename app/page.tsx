@@ -180,13 +180,7 @@ async function Overview() {
         <h2 className="font-display text-3xl">
           {dayLabel} 경기, 직관 가기 어때?
         </h2>
-        <p className="mt-1 text-sm text-mute">
-          {isToday
-            ? ""
-            : "오늘은 서울 홈 경기가 없어서 가장 가까운 경기일을 보여줘요. "}
-          서울 실시간 도시데이터의 <b className="text-ink">경기 시각 예보</b>
-          (인구·날씨)와 지금 대기질로 계산했어요.
-        </p>
+        {!isToday && <p className="mt-1 text-sm text-mute">오늘은 서울 홈 경기가 없어요.</p>}
         {conds.length ? (
           <div
             className={`mt-4 grid gap-4 ${conds.length > 1 ? "md:grid-cols-2" : ""}`}
@@ -206,10 +200,6 @@ async function Overview() {
 
       <section aria-label="경기장 실시간 상태">
         <h2 className="font-display text-2xl">경기장 실시간 상태</h2>
-        <p className="mt-1 text-sm text-mute">
-          경기가 없어도 지금 각 경기장 주변이 어떤지 보여줘요 (혼잡·날씨·대기질,
-          15분마다 갱신)
-        </p>
         <div className="mt-3">
           <SportRanking views={views} now={now} />
         </div>
@@ -219,12 +209,7 @@ async function Overview() {
         <h2 className="font-display text-2xl">다가오는 서울 경기</h2>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-white px-4 py-3 text-sm">
           <span>
-            <b>🔥 빅매치 지수</b>
-            <span className="text-mute">
-              {" "}
-              = 이 경기가 얼마나 뜨거운지 (0~100). 직관 컨디션(가기 좋은 정도)과
-              따로 계산해요.
-            </span>
+            <b>빅매치 지수</b>
           </span>
           <span className="flex flex-wrap gap-1.5 text-xs">
             {(["빅매치", "주목", "보통"] as const).map((l) => (
@@ -255,9 +240,6 @@ async function Overview() {
         <div className="mt-3 h-72 overflow-hidden rounded-2xl border border-line sm:h-80">
           <StadiumMap pins={pins} />
         </div>
-        <p className="mt-2 text-xs text-mute">
-          핀 숫자는 지금 점수예요.
-        </p>
       </section>
     </div>
   );
@@ -270,14 +252,7 @@ async function FavSlot() {
 /** 내 팀 맞춤 추천: 내 팀 경기 + 내 팀 순위 경쟁 팀 경기 (내 팀 가점이 붙은 경기만) */
 function FavSection({ fav, all, now }: { fav: string | null; all: ReturnType<typeof upcomingGames>; now: number }) {
   if (!fav) {
-    return (
-      <section className="rounded-2xl border border-dashed border-rose-300 bg-white px-5 py-4 text-sm">
-        <b>❤️ 응원하는 팀이 있나요?</b>{" "}
-        <span className="text-mute">
-          위의 <b className="text-ink">내 팀 고르기</b>를 누르면 내 팀 경기와 순위 경쟁 경기에 가점을 줘서 나에게 맞는 경기를 먼저 추천해요.
-        </span>
-      </section>
-    );
+    return null;
   }
   const mine = all
     .filter((p) => p.big.factors.some((f) => f.label.startsWith("❤️")))
@@ -289,9 +264,6 @@ function FavSection({ fav, all, now }: { fav: string | null; all: ReturnType<typ
       <h2 className="flex items-center gap-2 font-display text-2xl">
         <TeamBadge name={fav} size="sm" /> {t.name} 팬 맞춤 추천
       </h2>
-      <p className="mt-1 text-sm text-mute">
-        빅매치 지수에 내 팀 가점을 더했어요: 내 팀 경기 +25 · 순위 맞대결 +10 · 내 팀 바로 위아래(2계단 안) 팀 경기 +8 (둘 다면 +12)
-      </p>
       {mine.length ? (
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {mine.map((p) => (
