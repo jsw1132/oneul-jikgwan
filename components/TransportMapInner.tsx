@@ -40,7 +40,7 @@ export default function TransportMapInner({ data }: { data: TransportMapData }) 
           pathOptions={{ color: "#fff", weight: 1, fillColor: "#16a34a", fillOpacity: 0.9 }}
         >
           <Tooltip>
-            🚲 {b.name} · {b.bikes ?? "-"}대
+            {b.name} · {b.bikes ?? "-"}대
           </Tooltip>
         </CircleMarker>
       ))}

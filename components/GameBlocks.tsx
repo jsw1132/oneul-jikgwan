@@ -266,7 +266,7 @@ export function NextGameCard({
 
       {(crowdForecast || weatherAt) && (
         <p className="text-sm">
-          📡 경기 시간대 서울시 실시간 예측:
+          경기 시간대 서울시 실시간 예측:
           {crowdForecast && (
             <>
               {" "}

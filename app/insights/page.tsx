@@ -133,15 +133,15 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
   return (
     <div className="space-y-5">
       <p className="rounded-xl bg-white border border-line px-4 py-3 text-sm">
-        📦 지금까지 <b>{total.toLocaleString()}건</b>의 실시간 기록이 쌓였어요
+        지금까지 <b>{total.toLocaleString()}건</b>의 실시간 기록이 쌓였어요
         {since ? ` (${since.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" })}부터 15분마다)` : ""}. 기록이 쌓일수록
         아래 분석이 더 정확해져요.
       </p>
 
       {/* 예측 vs 실제 */}
       <Card
-        title="✅ 예측 vs 실제 검증"
-        sub="이 사이트가 경기 전에 내놓은 예상 관중을 실제 관중(전광판)과 비교하고, 틀린 만큼 계산식을 고쳤어요"
+        title="예측 vs 실제 검증"
+        sub="경기 전 예상과 실제 관중 비교"
       >
         <div className="space-y-4">
           {verified.map(({ g, now, chk, area }) => (
@@ -193,7 +193,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
       </Card>
 
       {/* 26 */}
-      <Card title="🗓️ 요일 × 시간대 혼잡 지도" sub="최근 4주 동안 같은 요일·같은 시간에 평균 몇 명이 있었는지 (진할수록 붐빔)">
+      <Card title="요일 × 시간대 혼잡 지도" sub="요일과 시간별 평균 인구. 진할수록 붐벼요">
         <div className="mb-3 flex flex-wrap gap-1.5">
           {STADIUMS.map((s) => (
             <Link
@@ -244,7 +244,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
             <p className="mt-3 text-sm text-gray-700">
               {peak && (
                 <>
-                  🔴 가장 붐비는 때: <b>{DOW[peak.dow]}요일 {peak.h}시</b> (평균 {peak.avg.toLocaleString()}명)
+                  가장 붐비는 때: <b>{DOW[peak.dow]}요일 {peak.h}시</b> (평균 {peak.avg.toLocaleString()}명)
                 </>
               )}
               {calm && (
@@ -254,7 +254,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 </>
               )}
             </p>
-            <p className="mt-1 text-xs text-mute">데이터 구역 「{sel.area}」 · 회색 칸은 아직 기록이 없는 시간</p>
+            <p className="mt-1 text-xs text-mute">회색은 아직 기록 없음</p>
           </>
         ) : (
           <p className="text-sm text-mute">아직 기록이 없어요.</p>
@@ -262,7 +262,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
       </Card>
 
       {/* 27 */}
-      <Card title="🏆 경기장 비교 랭킹" sub="최근 2주 기록으로 매긴 평균 직관 컨디션 (혼잡·날씨·대기질)">
+      <Card title="경기장 비교 랭킹" sub="최근 2주 평균 직관 점수">
         {ranked.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -300,7 +300,6 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-mute">잠실야구장·잠실학생체육관은 같은 데이터 구역이라 인구는 같고, 실내·야외 차이로 컨디션만 달라요.</p>
           </div>
         ) : (
           <p className="text-sm text-mute">아직 기록이 없어요.</p>
@@ -308,7 +307,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
       </Card>
 
       {/* 30 */}
-      <Card title="🌦️ 날씨가 사람을 바꿀까?" sub="같은 구역·같은 시간대 평균을 1로 놓고, 날씨에 따라 사람이 얼마나 늘고 줄었는지">
+      <Card title="날씨가 사람을 바꿀까?" sub="비 오는 날과 맑은 날의 인구 차이">
         {weather.length >= 20 ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <div>
@@ -344,7 +343,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
                 </div>
               </div>
               <p className="text-sm text-gray-700">
-                😷 미세먼지와 인구: 상관계수 <b>{rPm ?? "-"}</b> → 미세먼지가 {strength(rPm)}
+                미세먼지와 인구: 상관계수 <b>{rPm ?? "-"}</b> → 미세먼지가 {strength(rPm)}
               </p>
             </div>
           </div>
@@ -354,7 +353,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
       </Card>
 
       {/* 31 */}
-      <Card title="🎯 빅매치 지수, 맞았을까?" sub="경기 전후 최대 인구 ÷ 경기 없는 날 같은 시간 평균 = 실제 몰림 배수">
+      <Card title="빅매치 지수, 맞았을까?" sub="빅매치 지수가 높을수록 실제로 더 몰렸는지">
         {done.length ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <div>

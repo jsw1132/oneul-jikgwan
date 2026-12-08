@@ -15,7 +15,7 @@ import LiveBadge from "@/components/LiveBadge";
 import TeamBadge from "@/components/TeamBadge";
 import { GameConditionCard } from "@/components/TodayGames";
 import { collectIfStale } from "@/lib/collect";
-import { getCollectStats, getLatestSummary, type AreaLatest } from "@/lib/data";
+import { getLatestSummary, type AreaLatest } from "@/lib/data";
 import { gameCondition } from "@/lib/gamecond";
 import { currentTime, gameLabel, upcomingGames } from "@/lib/games";
 import { CONGEST_STYLE, GRADE_STYLE } from "@/lib/score";
@@ -117,7 +117,6 @@ async function Overview() {
   // 예약 수집이 밀렸으면 방문을 계기로 뒤에서 한 번 수집 (화면은 기다리지 않음)
   after(() => collectIfStale("visit").catch(() => null));
   let views: StadiumView[];
-  let total = 0;
   let latest = new Map<string, AreaLatest>();
   let air: { pm10: number | null; pm25: number | null } = {
     pm10: null,
@@ -132,7 +131,6 @@ async function Overview() {
       const l = latest.get(s.area);
       return buildView(s, l?.p ?? null, l?.w ?? null, air);
     });
-    total = (await getCollectStats()).reduce((a, r) => a + r.cnt, 0);
   } catch {
     views = STADIUMS.map((s) => buildView(s, null, null));
   }
@@ -258,8 +256,7 @@ async function Overview() {
           <StadiumMap pins={pins} />
         </div>
         <p className="mt-2 text-xs text-mute">
-          핀 숫자는 지금 컨디션 점수예요. 서울 실시간 도시데이터를 15분마다
-          모아요, 누적 {total.toLocaleString()}건
+          핀 숫자는 지금 점수예요.
         </p>
       </section>
     </div>
@@ -347,7 +344,7 @@ export default function Home() {
             href="/insights"
             className="rounded-full border border-seat px-3.5 py-1.5 text-sm font-semibold text-seat hover:bg-seat hover:text-white"
           >
-            📊 인사이트
+            인사이트
           </Link>
         </div>
       </header>

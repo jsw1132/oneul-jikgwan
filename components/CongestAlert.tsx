@@ -178,13 +178,13 @@ export default function CongestAlert({
       {perm === "unsupported" && <p className="text-xs text-mute">이 브라우저는 알림을 지원하지 않아 화면 배너로 알려드려요.</p>}
       {banner && (
         <p className="rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900">
-          🔔 {banner}
+          {banner}
           <button type="button" className="ml-2 text-xs underline" onClick={() => setBanner(null)}>
             닫기
           </button>
         </p>
       )}
-      <p className="text-xs text-mute">이 페이지를 열어둔 동안 서울 실시간 데이터(15분마다 갱신)를 확인해서 알려드려요. 설정은 이 브라우저에 저장돼요.</p>
+      <p className="text-xs text-mute">이 페이지를 열어 두면 알려드려요.</p>
     </div>
   );
 }

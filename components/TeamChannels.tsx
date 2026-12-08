@@ -20,22 +20,22 @@ export default function TeamChannels({ teams }: { teams: string[] }) {
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {l.instagram && (
                   <a href={l.instagram} {...ext} className={BTN}>
-                    📸 인스타그램
+                    인스타그램
                   </a>
                 )}
                 {l.youtube && (
                   <a href={l.youtube} {...ext} className={BTN}>
-                    ▶️ 유튜브
+                    유튜브
                   </a>
                 )}
                 {l.home && (
                   <a href={l.home} {...ext} className={BTN}>
-                    🏠 홈페이지
+                    홈페이지
                   </a>
                 )}
                 {!l.instagram && (
                   <a href={teamSearchUrl(t.name)} {...ext} className={`${BTN} text-mute`}>
-                    🔎 공식 SNS 찾기
+                    공식 SNS 찾기
                   </a>
                 )}
               </div>

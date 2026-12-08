@@ -147,13 +147,13 @@ export default function About() {
             </tbody>
           </table>
           <p className="mt-3 text-sm">
-            🔥 최고 85+ · 👍 좋음 70+ · 🙂 보통 50+ · 🥶 비추
+            85점 이상 최고, 70점 이상 좋음, 50점 이상 보통, 그 아래는 비추천
             <br />
             <span className="text-mute">비·혹한·나쁜 공기 중 하나라도 심하면 최대 49점, 붐빔 등 한 항목이 40점 미만이면 최대 69점</span>
           </p>
         </div>
         <div className="rounded-2xl border border-line bg-white p-5">
-          <h2 className="font-display text-xl">🔥 빅매치 지수 (0~100)</h2>
+          <h2 className="font-display text-xl">빅매치 지수 (0~100)</h2>
           <p className="mt-1 text-sm text-mute">경기 일정으로 계산한 ‘그 경기가 얼마나 뜨거운지’ (직관 컨디션과 별개)</p>
           <ul className="mt-3 space-y-1 text-sm">
             <li>기본 20 + 공휴일 20 / 주말 15 / 금요일 6 + 주말 낮 5</li>

@@ -453,10 +453,6 @@ async function Detail({
             </dl>
           </div>
         )}
-        <p className="border-t border-line px-6 py-2 text-[11px] text-mute sm:px-8">
-          데이터 구역 「{s.area}」, 인구 {v.ppltnTime ?? "-"}, 날씨{" "}
-          {v.weatherTime ?? "-"} 기준 (서울 실시간 도시데이터)
-        </p>
       </section>
 
       <Tabs
@@ -468,7 +464,7 @@ async function Detail({
             content: (
               <>
                 {/* 혼잡 */}
-                <Section title="👥 지금 붐비나요?">
+                <Section title="지금 붐비나요?">
                   {p ? (
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-3">
@@ -568,33 +564,26 @@ async function Detail({
                     </p>
                   )}
                 </Section>
-                <Section title="⏰ 언제 가면 덜 붐빌까?">
+                <Section title="언제 가면 덜 붐빌까?">
                   {points.length > 1 ? (
                     <>
                       <CrowdChart data={points} now={now} />
                       <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                         {quietest && (
                           <p className="rounded-xl bg-emerald-50 p-3">
-                            🟢 앞으로 12시간(8~23시) 중 가장 한산:{" "}
+                            앞으로 12시간(8~23시) 중 가장 한산:{" "}
                             <b>{hh(quietest.t)}</b> ({quietest.lvl})
                           </p>
                         )}
                         {busiest && (
                           <p className="rounded-xl bg-rose-50 p-3">
-                            🔴 가장 붐빔 예상: <b>{hh(busiest.t)}</b>{" "}
+                            가장 붐빔 예상: <b>{hh(busiest.t)}</b>{" "}
                             {busiest.adj > busiest.mid
                               ? `(경기 반영 약 ${busiest.adj.toLocaleString()}명)`
                               : `(${busiest.lvl})`}
                           </p>
                         )}
                       </div>
-                      <p className="mt-2 text-xs text-mute">
-                        실측은 15분마다 우리가 수집한 값, 예측은 서울시 AI
-                        12시간 예측, 평소는 지난 날들의 같은 시간 평균이에요.
-                        {hasGameAdj
-                          ? " 서울시 AI 예측은 경기 일정을 모르기 때문에, 우리가 계산한 예상 관중을 경기 시간대에 더한 '경기 반영 예측'을 함께 그려요."
-                          : ""}
-                      </p>
                     </>
                   ) : (
                     <p className="text-mute">
@@ -602,7 +591,7 @@ async function Detail({
                     </p>
                   )}
                 </Section>
-                <Section title="🔔 혼잡 알림">
+                <Section title="혼잡 알림">
                   <CongestAlert
                     area={s.area}
                     stadium={s.name}
@@ -628,7 +617,7 @@ async function Detail({
             content: (
               <>
                 {/* 경기 일정 · 빅매치 */}
-                <Section title="📅 다음 경기 · 직관 컨디션 · 빅매치 지수">
+                <Section title="다음 경기">
                   {next ? (
                     <div className="space-y-4">
                       {gcNext && (
@@ -708,7 +697,7 @@ async function Detail({
                       key={n.s.id}
                       className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"
                     >
-                      ⚠️ 같은 구역 「{s.area}」의 {n.s.name}에서{" "}
+                      같은 구역 「{s.area}」의 {n.s.name}에서{" "}
                       {gameLabel(n.p.game)} {n.p.game.home} vs {n.p.game.away}{" "}
                       경기가 있어요 (빅매치 지수 {n.p.big.index}). 이 시간엔
                       주변이 평소보다 붐빌 수 있어요.
@@ -716,7 +705,7 @@ async function Detail({
                   ))}
                   <div className="mt-4">
                     <p className="text-sm font-semibold text-gray-700">
-                      📈 경기날 효과 (우리가 모은 기록)
+                      경기날 효과 (우리가 모은 기록)
                     </p>
                     {gameStats.some((g) => g.peak !== null) ? (
                       <ul className="mt-2 space-y-1 text-sm">
@@ -766,7 +755,7 @@ async function Detail({
                   </div>
                 </Section>
                 {/* 퇴장 러시 · 나갈까 기다릴까 */}
-                <Section title="🚪 집에 갈 때: 나갈까, 기다릴까?">
+                <Section title="집에 갈 때: 나갈까, 기다릴까?">
                   <div className="grid gap-4 md:grid-cols-2">
                     <div
                       className={`rounded-xl p-4 ${
@@ -823,7 +812,7 @@ async function Detail({
                     </div>
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-gray-700">
-                        🚦 퇴장 러시 실시간 지표
+                        퇴장 러시 실시간 지표
                       </p>
                       {[
                         {
@@ -855,16 +844,12 @@ async function Detail({
                           </p>
                         </div>
                       ))}
-                      <p className="text-xs text-mute">
-                        1배 근처 = 평소 흐름 · 1.5배 이상 = 퇴장 러시처럼 사람이
-                        몰리는 중
-                      </p>
                     </div>
                   </div>
 
                   <div className="mt-5">
                     <p className="text-sm font-semibold text-gray-700">
-                      🚲 돌아갈 때 따릉이 반납 (거치대 빈 자리)
+                      돌아갈 때 따릉이 반납 (거치대 빈 자리)
                     </p>
                     {returns.length ? (
                       <ul className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -906,7 +891,7 @@ async function Detail({
                   </div>
                 </Section>
 
-                <Section title="📣 홈팀 공식 채널">
+                <Section title="홈팀 공식 채널">
                   <p className="mb-3 text-sm text-mute">
                     선발 명단·이벤트·티켓 오픈 소식은 구단 공식 채널이 가장 빨라요.
                   </p>
@@ -921,7 +906,7 @@ async function Detail({
             content: (
               <>
                 {/* 가는 길 */}
-                <Section title="🚇 어떻게 갈까?">
+                <Section title="어떻게 갈까?">
                   <div className="grid gap-2 sm:grid-cols-3">
                     {modes.map((m, i) => (
                       <div
@@ -948,12 +933,8 @@ async function Detail({
                   <div className="mt-4 h-80 overflow-hidden rounded-xl border border-line">
                     <TransportMap data={mapData} />
                   </div>
-                  <p className="mt-1 text-xs text-mute">
-                    🟣 경기장 · 지하철역(노선 색) · 🔵 실시간 주차장 · ⚪ 주차장
-                    · 🟢 따릉이 · 도로 선 색 = 초록 원활 / 주황 서행 / 빨강 정체
-                  </p>
 
-                  <h3 className="mt-5 font-bold">🚉 어느 역으로 갈까?</h3>
+                  <h3 className="mt-5 font-bold">어느 역으로 갈까?</h3>
                   {st.length ? (
                     <div className="mt-2 grid gap-2 md:grid-cols-2">
                       {st.map((x) => {
@@ -1021,7 +1002,7 @@ async function Detail({
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     {flow && (
                       <span className="rounded-lg bg-white px-2 py-1 ring-1 ring-gray-200">
-                        🚶 최근 30분 이 구역 역 승차{" "}
+                        최근 30분 이 구역 역 승차{" "}
                         {flow.on30?.toLocaleString() ?? "-"}명 · 하차{" "}
                         {flow.off30?.toLocaleString() ?? "-"}명
                       </span>
@@ -1048,7 +1029,7 @@ async function Detail({
 
                   <div className="mt-5 grid gap-4 md:grid-cols-2">
                     <div>
-                      <h3 className="font-bold">🛣️ 주변 도로</h3>
+                      <h3 className="font-bold">주변 도로</h3>
                       {roadAvg?.ROAD_TRAFFIC_IDX && (
                         <p className="mt-1 text-sm">
                           전체 평균 <b>{roadAvg.ROAD_TRAFFIC_IDX}</b>
@@ -1137,7 +1118,7 @@ async function Detail({
                   </div>
                   {bikeList.length > 0 && (
                     <p className="mt-3 text-sm">
-                      🚲 1km 안 따릉이 대여소 {bikeList.length}곳 · 지금 빌릴 수
+                      1km 안 따릉이 대여소 {bikeList.length}곳 · 지금 빌릴 수
                       있는 자전거{" "}
                       <b>
                         {bikeList.reduce((a, b) => a + (b.bikes ?? 0), 0)}대
@@ -1160,7 +1141,7 @@ async function Detail({
             content: (
               <>
                 {/* 먹거리 · 주변 상권 */}
-                <Section title="🍽️ 먹거리 · 주변 상권">
+                <Section title="먹거리">
                   {cmMain || cmNearby.length ? (
                     <div className="space-y-4">
                       {[{ area: s.area, cm: cmMain }, ...cmNearby]
@@ -1234,10 +1215,6 @@ async function Detail({
                           ))}
                         </ul>
                       )}
-                      <p className="text-xs text-mute">
-                        업종별 혼잡은 서울시 실시간 상권(카드 결제) 데이터예요.
-                        가게 수는 월 단위 집계예요.
-                      </p>
                     </div>
                   ) : (
                     <p className="text-sm text-mute">
@@ -1248,7 +1225,7 @@ async function Detail({
                 </Section>
                 {/* 꿀팁 */}
                 {tips.length > 0 && (
-                  <Section title="💡 직관 꿀팁">
+                  <Section title="직관 꿀팁">
                     <ul className="grid gap-3 sm:grid-cols-2">
                       {tips.map((t) => (
                         <li key={t.title} className="rounded-xl bg-paper p-3">
@@ -1267,7 +1244,7 @@ async function Detail({
             label: "날씨·준비물",
             content: (
               <>
-                <Section title="🌤️ 날씨 · 대기질">
+                <Section title="날씨">
                   {w ? (
                     <>
                       <div className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
@@ -1311,7 +1288,7 @@ async function Detail({
 
                       {v.airFallback && (
                         <p className="mt-3 rounded-xl bg-paper p-3 text-xs text-gray-600">
-                          ⓘ 이 구역 측정소 값이 비어 있어 서울 다른 경기장
+                          이 구역 측정소 값이 비어 있어 서울 다른 경기장
                           구역의 평균 미세먼지로 대신 보여줘요.
                         </p>
                       )}
@@ -1325,7 +1302,7 @@ async function Detail({
                                 : "bg-emerald-50"
                           }`}
                         >
-                          ☂️ <b>우천 취소 위험 {v.rain.level}</b> · 저녁 경기
+                          <b>우천 취소 위험 {v.rain.level}</b> · 저녁 경기
                           시간대({v.rain.from}~{v.rain.to}시) 최대 강수확률{" "}
                           {v.rain.max}%
                           {v.rain.precip ? ` · ${v.rain.precip} 예보` : ""}
@@ -1333,7 +1310,7 @@ async function Detail({
                       )}
                       {s.indoor && (
                         <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm">
-                          🏟️ 실내 경기장이라 비가 와도 경기는 열려요.
+                          실내 경기장이라 비가 와도 경기는 열려요.
                         </p>
                       )}
 
@@ -1370,7 +1347,7 @@ async function Detail({
                             })}
                           </div>
                           <p className="mt-1 text-xs text-mute">
-                            보라색 칸 = 저녁 경기 시간대 (17~22시)
+                            보라색은 경기 시간대
                           </p>
                         </div>
                       )}
@@ -1382,7 +1359,7 @@ async function Detail({
                   )}
                 </Section>
                 {/* 준비물 */}
-                <Section title="🎒 오늘 직관 준비물">
+                <Section title="오늘 직관 준비물">
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {items.map((it) => (
                       <li
