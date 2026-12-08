@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
 import { collectIfStale } from "@/lib/collect";
-import CongestAlert from "@/components/CongestAlert";
 import Tabs from "@/components/Tabs";
 import TeamBadge from "@/components/TeamBadge";
 import { bandBg } from "@/lib/teams";
@@ -47,7 +46,6 @@ import {
 } from "@/lib/venue";
 import {
   changeOverHour,
-  getGameDayStats,
   getHistory,
   getLatestFull,
   getLatestSummary,
@@ -270,7 +268,6 @@ async function Detail({
       p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0, fav })[0],
     }))
     .filter((x) => x.p);
-  const gameStats = await getGameDayStats(s.id).catch(() => []);
   // 다음 경기 시각 예보로 계산한 직관 컨디션
   const gcNext = next ? gameCondition(next, s, p, w, airAvg) : null;
 
@@ -591,23 +588,6 @@ async function Detail({
                     </p>
                   )}
                 </Section>
-                <Section title="혼잡 알림">
-                  <CongestAlert
-                    area={s.area}
-                    stadium={s.name}
-                    current={v.congest}
-                    arrive={
-                      next
-                        ? {
-                            at: new Date(
-                              next.start.getTime() - next.arriveBefore * 60_000,
-                            ).toISOString(),
-                            label: `${gameLabel(next.game)} ${next.game.home} vs ${next.game.away}`,
-                          }
-                        : null
-                    }
-                  />
-                </Section>
               </>
             ),
           },
@@ -688,8 +668,7 @@ async function Detail({
                     </div>
                   ) : (
                     <p className="text-sm text-gray-600">
-                      지금은 {s.sport} 시즌이 아니라 등록된 홈 경기가 없어요.
-                      일정이 나오면 여기에 빅매치 지수와 함께 표시돼요.
+                      지금은 등록된 홈 경기가 없어요.
                     </p>
                   )}
                   {neighbors.map((n) => (
@@ -703,52 +682,6 @@ async function Detail({
                       주변이 평소보다 붐빌 수 있어요.
                     </p>
                   ))}
-                  <div className="mt-4">
-                    <p className="text-sm font-semibold text-gray-700">
-                      경기날 효과 (우리가 모은 기록)
-                    </p>
-                    {gameStats.some((g) => g.peak !== null) ? (
-                      <ul className="mt-2 space-y-1 text-sm">
-                        {gameStats
-                          .filter((g) => g.peak !== null)
-                          .map((g) => {
-                            const r = g.usual
-                              ? Math.round((g.peak! / g.usual) * 10) / 10
-                              : null;
-                            return (
-                              <li
-                                key={g.id}
-                                className="flex flex-wrap justify-between gap-2 rounded-lg bg-paper px-3 py-1.5"
-                              >
-                                <span>
-                                  {new Date(g.starts_at).toLocaleDateString(
-                                    "ko-KR",
-                                    {
-                                      timeZone: "Asia/Seoul",
-                                      month: "numeric",
-                                      day: "numeric",
-                                    },
-                                  )}{" "}
-                                  {g.home} vs {g.away}{" "}
-                                  <span className="text-xs text-mute">
-                                    (지수 {g.big_index})
-                                  </span>
-                                </span>
-                                <span className="font-semibold">
-                                  최대 {g.peak!.toLocaleString()}명
-                                  {r ? ` · 평소의 ${r}배` : ""}
-                                  {g.usual !== null && g.peak! > g.usual
-                                    ? ` · 경기로 약 ${(Math.round((g.peak! - g.usual) / 100) * 100).toLocaleString()}명 더`
-                                    : ""}
-                                </span>
-                              </li>
-                            );
-                          })}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-sm text-mute">아직 기록이 없어요.</p>
-                    )}
-                  </div>
                 </Section>
                 {/* 퇴장 러시 · 나갈까 기다릴까 */}
                 <Section title="집에 갈 때: 나갈까, 기다릴까?">
