@@ -119,6 +119,7 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
     const xs = done.filter((c) => b.f(c.big_index)).map((c) => c.ratio!);
     return { label: b.label, n: xs.length, mean: meanOf(xs) };
   });
+  const hit = (g: (typeof GAMES)[number]) => Math.abs(g.predictedBefore! - g.actual!) / g.actual! < 0.1;
   const verified = GAMES.filter((g) => g.actual && g.predictedBefore).map((g) => ({
     g,
     now: planGame(g).crowd,
@@ -154,8 +155,10 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
               {g.result && <p className="text-sm text-mute">{g.result}</p>}
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-lg bg-white p-3">
-                  <p className="text-xs text-mute">보정 전 예측</p>
-                  <p className="font-display text-2xl text-flag line-through decoration-2">{g.predictedBefore?.toLocaleString()}</p>
+                  <p className="text-xs text-mute">{hit(g) ? "경기 전 예측" : "보정 전 예측"}</p>
+                  <p className={`font-display text-2xl ${hit(g) ? "text-turf" : "text-flag line-through decoration-2"}`}>
+                    {g.predictedBefore?.toLocaleString()}
+                  </p>
                 </div>
                 <div className="rounded-lg bg-white p-3 ring-2 ring-ink">
                   <p className="text-xs text-mute">실제 관중</p>
@@ -169,18 +172,20 @@ async function Insights({ sp }: { sp: Promise<Record<string, string | string[] |
               <p className="mt-3 text-sm">
                 처음 예측은 실제보다{" "}
                 <b>
-                  {g.predictedBefore! > g.actual!
-                    ? `${(g.predictedBefore! / g.actual!).toFixed(1)}배 많았어요`
-                    : `${Math.round((1 - g.predictedBefore! / g.actual!) * 100)}% 적었어요`}
+                  {hit(g)
+                    ? `${Math.round(Math.abs(1 - g.predictedBefore! / g.actual!) * 100)}% 차이로 거의 맞았어요`
+                    : g.predictedBefore! > g.actual!
+                      ? `${(g.predictedBefore! / g.actual!).toFixed(1)}배 많았어요`
+                      : `${Math.round((1 - g.predictedBefore! / g.actual!) * 100)}% 적었어요`}
                 </b>
                 . {g.calibration}
               </p>
-              {chk && chk.peak !== null && (
+              {chk && chk.peak !== null && chk.usual ? (
                 <p className="mt-1 text-sm text-mute">
-                  같은 날 주변 「{area}」 실시간 인구는 최대 {chk.peak.toLocaleString()}명
-                  {chk.usual ? ` (평소 같은 시간 ${chk.usual.toLocaleString()}명, ${chk.ratio}배)` : ""}로, 관중이 적었던 만큼 크게 늘지 않았어요.
+                  같은 날 경기 시간대 주변 「{area}」 실시간 인구는 최대 {chk.peak.toLocaleString()}명으로, 평소 같은 시간(
+                  {chk.usual.toLocaleString()}명)의 {chk.ratio}배였어요.
                 </p>
-              )}
+              ) : null}
               <p className="mt-1 text-xs text-mute">실제 관중 출처: {g.actualSource}</p>
             </div>
           ))}
