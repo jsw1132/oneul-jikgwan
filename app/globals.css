@@ -1,26 +1,20 @@
 @import "tailwindcss";
 
-/*
-  오늘의 직관 — 디자인 토큰
-  경기장에서 가져온 색: 내야 흙/분필선의 밝은 회녹색 바탕, 잔디 초록, 관중석 파랑,
-  야간 전광판(짙은 초록 판 + 노란 LED)
-*/
 @theme inline {
-  --color-paper: #eef3ef; /* 바탕: 분필선 회녹색 */
-  --color-ink: #13241b; /* 글자: 짙은 잔디 먹색 */
-  --color-turf: #1e7b4c; /* 잔디 초록 (좋은 상태, 주요 강조) */
-  --color-seat: #2453d6; /* 관중석 파랑 (링크, 선택) */
-  --color-board: #0f1f17; /* 전광판 판 */
-  --color-led: #ffc21a; /* 전광판 LED 노랑 */
-  --color-flag: #c8443a; /* 경고 깃발 빨강 */
-  --color-line: #cfdbd3; /* 구분선 */
-  --color-mute: #5c6f64; /* 보조 글자 */
+  --color-paper: #eef3ef;
+  --color-ink: #13241b;
+  --color-turf: #1e7b4c;
+  --color-seat: #2453d6;
+  --color-board: #0f1f17;
+  --color-led: #ffc21a;
+  --color-flag: #c8443a;
+  --color-line: #cfdbd3;
+  --color-mute: #5c6f64;
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-display: "Black Han Sans", "Pretendard Variable", Pretendard, sans-serif;
 }
 
-/* Black Han Sans는 굵기가 하나뿐이라 가짜 굵게 처리를 막고, 대체 글꼴일 때만 굵게 */
 .font-display {
   font-weight: 800;
   font-synthesis: none;
@@ -30,12 +24,11 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  /* 한글은 단어 중간에서 줄바꿈하지 않기 */
+
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-/* 전광판: LED 점 무늬가 비치는 짙은 판 */
 .scoreboard {
   background-color: var(--color-board);
   background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px);
@@ -43,7 +36,6 @@ body {
   color: #e8efe9;
 }
 
-/* LED 숫자: 노란 글자 + 은은한 번짐 */
 .led {
   font-family: var(--font-display);
   color: var(--color-led);
@@ -62,7 +54,6 @@ body {
   text-shadow: 0 0 6px rgb(255 122 110 / 0.5), 0 0 16px rgb(255 122 110 / 0.2);
 }
 
-/* 응원석 배너: 팀 색 위 흰 글씨가 잘 읽히도록 살짝 그림자 */
 .cheer {
   color: #fff;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
@@ -74,14 +65,12 @@ body {
   text-shadow: none;
 }
 
-/* 점수 카드 숫자 */
 .score-num {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-/* 입장권: 본권과 절취선 + 반원 홈 */
 .ticket {
   position: relative;
   display: grid;
@@ -119,7 +108,7 @@ body {
   bottom: -9px;
   clip-path: inset(0 0 50% 0);
 }
-/* 흰 패널 안에 들어간 입장권은 홈 색을 패널 색에 맞춘다 */
+
 .on-white .ticket-stub::before,
 .on-white .ticket-stub::after {
   background: #fff;

@@ -1,5 +1,3 @@
-// 직관 컨디션 점수, 우천 위험도, 준비물 계산
-
 import { num, type CityData } from "./seoul";
 
 export type Grade = "최고" | "좋음" | "보통" | "비추";
@@ -18,10 +16,8 @@ export const CONGEST_STYLE: Record<string, string> = {
   붐빔: "bg-red-100 text-red-800",
 };
 
-// 깐깐한 기준: 사람이 적어도 만점은 아니다 (경기장 분위기·먹거리 줄은 따로 본다)
 const CONGEST_SCORE: Record<string, number> = { 여유: 90, 보통: 70, "약간 붐빔": 40, 붐빔: 15 };
 
-/** 측정값 0은 측정 누락으로 본다 */
 export function airValue(v: unknown): number | null {
   const n = num(v);
   return n === null || n <= 0 ? null : n;
@@ -41,11 +37,6 @@ export function pm25Level(v: number | null) {
   if (v <= 75) return "나쁨";
   return "매우나쁨";
 }
-/**
- * 대기질 점수는 표시 등급(환경부 4단계)보다 잘게 나눠서 깐깐하게 매긴다 (WHO 권고 기준 참고)
- * 미세먼지 PM10: 20 이하 100 / 35 80 / 50 60 / 80 40 / 그 이상 15
- * 초미세먼지 PM2.5: 10 이하 100 / 15 85 / 25 65 / 35 45 / 그 이상 15
- */
 function pm10Score(v: number | null) {
   if (v === null) return null;
   return v <= 20 ? 100 : v <= 35 ? 80 : v <= 50 ? 60 : v <= 80 ? 40 : 15;
@@ -55,11 +46,6 @@ function pm25Score(v: number | null) {
   return v <= 10 ? 100 : v <= 15 ? 85 : v <= 25 ? 65 : v <= 35 ? 45 : 15;
 }
 
-/**
- * 체감온도 (기상청 공식)
- * - 겨울: 기온 10℃ 이하 & 풍속 1.3m/s 이상 → 바람 체감온도
- * - 여름: 기온 26℃ 이상 & 습도 있음 → 습구온도(Stull 근사)로 계산한 여름철 체감온도
- */
 export function feelsLike(temp: number | null, windMs: number | null, humidity: number | null = null) {
   if (temp === null) return null;
   if (temp >= 26 && humidity !== null && humidity > 0) {
@@ -78,7 +64,6 @@ export function feelsLike(temp: number | null, windMs: number | null, humidity: 
   return Math.round((13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * temp * v) * 10) / 10;
 }
 
-/** 체감온도 점수: 18~24℃만 만점, 1℃ 벗어날 때마다 6점씩 깎는다 (12℃ 64점, 5℃ 22점) */
 function tempScore(t: number | null) {
   if (t === null) return null;
   if (t >= 18 && t <= 24) return 100;
@@ -86,7 +71,7 @@ function tempScore(t: number | null) {
   return Math.max(0, Math.round(100 - gap * 6));
 }
 
-export function gradeOf(score: number): Grade {
+function gradeOf(score: number): Grade {
   return score >= 85 ? "최고" : score >= 70 ? "좋음" : score >= 50 ? "보통" : "비추";
 }
 
@@ -125,7 +110,6 @@ export type Condition = {
   parts: { label: string; score: number | null; weight: number; note: string }[];
 };
 
-/** 직관 컨디션 점수 (0~100) */
 export function conditionScore(input: {
   indoor: boolean;
   congest: string | null;
@@ -147,14 +131,11 @@ export function conditionScore(input: {
   let weather = tempScore(feel);
   const raining = input.precipNow && input.precipNow !== "없음";
   if (weather !== null) {
-    // 야외에서 지금 비·눈이 오면 날씨 점수는 최대 10점 (우천 취소·관람 불편)
     if (raining) weather = input.indoor ? Math.max(0, weather - 60) : Math.min(10, Math.max(0, weather - 60));
     else if ((input.rainChanceSoon ?? 0) >= 60) weather = Math.max(0, weather - 35);
     else if ((input.rainChanceSoon ?? 0) >= 30) weather = Math.max(0, weather - 15);
-    // 야외는 바람도 본다 (초속 5m 이상이면 체감보다 더 춥고 불편)
     if (!input.indoor && (input.wind ?? 0) >= 8) weather = Math.max(0, weather - 20);
     else if (!input.indoor && (input.wind ?? 0) >= 5) weather = Math.max(0, weather - 10);
-    // 실내는 오가는 길만 영향: 60점 바탕 + 날씨의 40%
     if (input.indoor) weather = Math.round(60 + weather * 0.4);
   }
 
@@ -187,9 +168,6 @@ export function conditionScore(input: {
   const usable = parts.filter((p) => p.score !== null);
   const totalW = usable.reduce((s, p) => s + p.weight, 0) || 1;
   let score = Math.round(usable.reduce((s, p) => s + (p.score as number) * p.weight, 0) / totalW);
-  // 하나라도 나쁘면 다른 게 좋아도 높은 등급을 못 받는다
-  // 날씨·대기질 20점 미만(혹한·폭우·매우 나쁜 공기 등) → 최대 49점(비추), 어느 항목이든 40점 미만 → 최대 69점(보통)
-  // 단, 혼잡도는 경기가 있으면 당연히 붐비므로 '비추'까지 끌어내리지는 않는다 (최대 69점)
   const hard = usable.filter((p) => p.label !== "혼잡도");
   if (hard.some((p) => (p.score as number) < 20)) score = Math.min(score, 49);
   else if (usable.some((p) => (p.score as number) < 40)) score = Math.min(score, 69);
@@ -197,7 +175,6 @@ export function conditionScore(input: {
   return { score, grade, parts };
 }
 
-/** 우천 취소 위험도 (야외 경기장) */
 export function rainRisk(fc: Forecast[], fromHour = 17, toHour = 22) {
   const window = fc.filter((f) => f.hour >= fromHour && f.hour <= toHour).slice(0, 6);
   if (!window.length) return null;
@@ -209,7 +186,6 @@ export function rainRisk(fc: Forecast[], fromHour = 17, toHour = 22) {
 
 export type CheckItem = { emoji: string; label: string; reason: string };
 
-/** 직관 준비물 체크리스트 */
 export function checklist(input: {
   indoor: boolean;
   temp: number | null;

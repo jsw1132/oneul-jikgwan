@@ -1,7 +1,5 @@
 "use client";
 
-// 내 팀 고르기: 고른 팀은 쿠키에 1년 저장되고, 빅매치 지수에 내 팀 가점이 붙는다
-
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import TeamBadge from "./TeamBadge";

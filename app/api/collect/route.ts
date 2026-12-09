@@ -1,7 +1,3 @@
-// 데이터 수집 엔드포인트
-// 예약 호출(GitHub Actions, cron-job.org 등)이 약 15분마다 이 주소를 부른다.
-// 호출 시 헤더 Authorization: Bearer <CRON_SECRET> 가 필요하다.
-
 import { collectAll } from "@/lib/collect";
 
 export const maxDuration = 60;

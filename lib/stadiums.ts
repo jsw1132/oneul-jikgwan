@@ -1,5 +1,3 @@
-// 오늘의 직관 - 경기장 및 수집 지역 설정
-
 export type Sport = "야구" | "축구" | "농구" | "배구";
 
 export type Stadium = {
@@ -8,9 +6,7 @@ export type Stadium = {
   sport: Sport;
   teams: string[];
   indoor: boolean;
-  /** 서울 실시간 도시데이터 장소명 (경기장이 속한 구역) */
   area: string;
-  /** 주변 보조 구역 (역, 상권 등 비교용) */
   nearbyAreas: string[];
   lat: number;
   lng: number;
@@ -85,7 +81,6 @@ export const STADIUMS: Stadium[] = [
   },
 ];
 
-/** 수집 대상 지역 (중복 제거) */
 export const COLLECT_AREAS: string[] = Array.from(
   new Set(STADIUMS.flatMap((s) => [s.area, ...s.nearbyAreas])),
 );

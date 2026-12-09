@@ -1,7 +1,6 @@
-// 경기 일정 · 빅매치 지수 표시 블록 (서버 컴포넌트) — 입장권 모양
-
 import Link from "next/link";
-import { dday, gameLabel, hm, type GamePlan } from "@/lib/games";
+import { dday, gameLabel, type GamePlan } from "@/lib/games";
+import { hm } from "@/lib/time";
 import { STADIUMS } from "@/lib/stadiums";
 import { team } from "@/lib/teams";
 import TeamBadge, { Matchup } from "./TeamBadge";
@@ -12,26 +11,6 @@ export const LEVEL_STYLE: Record<string, string> = {
   주목: "bg-led text-ink",
   보통: "bg-paper text-mute border border-line",
 };
-
-export function BigBadge({
-  p,
-  size = "sm",
-}: {
-  p: GamePlan;
-  size?: "sm" | "lg";
-}) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full font-bold ${LEVEL_STYLE[p.big.level]} ${
-        size === "lg" ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-xs"
-      }`}
-    >
-      {p.big.emoji} {p.big.level} {p.big.index}
-    </span>
-  );
-}
-
-/** 빅매치 지수 단계별 한마디 (직관 추천) */
 export const BIG_LABEL: Record<string, string> = {
   빅매치: "놓치면 아쉬운 빅매치",
   주목: "주목할 경기",
@@ -49,7 +28,6 @@ const STUB_NUM: Record<string, string> = {
   보통: "text-mute",
 };
 
-/** 경기 카드: 홈·원정 팀 색 반반 + 아래 종목·일시·빅매치 지수 */
 export function GameTicket({
   p,
   now,
@@ -121,7 +99,6 @@ export function GameTicket({
   );
 }
 
-/** 경기장 상세: 이후 홈 경기 목록 (입장권 묶음) */
 export function UpcomingList({
   plans,
   now,
@@ -140,7 +117,6 @@ export function UpcomingList({
   );
 }
 
-/** 상세 화면: 다음 경기 (큰 입장권 + 빅매치 지수 + 예측) */
 export function NextGameCard({
   p,
   now,
@@ -204,7 +180,6 @@ export function NextGameCard({
         </div>
       </div>
 
-      {/* 지수 구성 */}
       <div>
         <p className="mb-2 text-sm">
           <b>
@@ -230,7 +205,6 @@ export function NextGameCard({
         </p>
       </div>
 
-      {/* 예측 */}
       <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {

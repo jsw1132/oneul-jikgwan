@@ -1,7 +1,5 @@
 "use server";
 
-// 내 팀 저장/해제 (쿠키 1년)
-
 import { cookies } from "next/headers";
 import { FAV_COOKIE } from "@/lib/fav";
 import { isTeam } from "@/lib/teams";

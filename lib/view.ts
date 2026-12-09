@@ -1,15 +1,11 @@
-// 경기장 하나의 화면용 요약을 만든다 (메인 카드, 상세 상단에서 공용)
-
 import { num, type CityData } from "./seoul";
 import { airValue, conditionScore, feelsLike, parseForecast, rainRisk } from "./score";
 import type { Stadium } from "./stadiums";
 
 export const SPORT_EMOJI: Record<string, string> = { 야구: "⚾", 축구: "⚽", 농구: "🏀", 배구: "🏐" };
-/** 종목 구분 색 (글자·밑줄) */
 export const SPORT_COLOR: Record<string, string> = { 야구: "#2e7d32", 축구: "#1565c0", 농구: "#d35400", 배구: "#6a1b9a" };
 export const SPORT_ORDER = ["야구", "축구", "농구", "배구"] as const;
 
-/** 측정값이 있는 지역들의 미세먼지 평균 (측정 누락 지역의 대체값) */
 export function seoulAirAverage(ws: (CityData | null | undefined)[]) {
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
   const p10 = ws.map((w) => airValue(w?.PM10)).filter((x): x is number => x !== null);
@@ -34,7 +30,6 @@ export function buildView(
     pm10 = fallbackAir!.pm10;
     pm25 = fallbackAir!.pm25;
   }
-  // "지금 가면" 머무는 시간(경기 한 편 약 3시간) 동안의 비 가능성만 본다
   const next3 = fc.slice(0, 3);
   const rainChanceSoon = next3.length ? Math.max(...next3.map((f) => f.rainChance ?? 0)) : null;
   const rain = s.indoor ? null : rainRisk(fc);

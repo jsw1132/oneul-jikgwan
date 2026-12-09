@@ -1,5 +1,3 @@
-// 실시간 표시: 마지막 수집이 몇 분 전인지 (서버에서 계산)
-
 import { connection } from "next/server";
 import { getLastCollect } from "@/lib/data";
 import { currentTime } from "@/lib/games";

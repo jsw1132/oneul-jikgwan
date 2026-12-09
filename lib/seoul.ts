@@ -1,8 +1,5 @@
-// 서울 실시간 도시데이터 API 호출 및 파싱
-
 const BASE = "http://openapi.seoul.go.kr:8088";
 
-// API 응답은 필드가 매우 많아서 필요한 부분만 느슨하게 타입을 둔다.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type CityData = Record<string, any>;
 
@@ -24,7 +21,6 @@ export async function fetchCityData(area: string): Promise<CityData> {
   return json.CITYDATA as CityData;
 }
 
-/** "12.5" -> 12.5, "" / "-" / null -> null */
 export function num(v: unknown): number | null {
   if (v === null || v === undefined) return null;
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
@@ -34,11 +30,9 @@ export function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** "2026-12-01 01:25" (KST) -> Date */
 export function kst(v: unknown): Date | null {
   if (!v) return null;
   const s = String(v).trim();
-  // "202612010200" 형식 (예보)
   const compact = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
   const iso = compact
     ? `${compact[1]}-${compact[2]}-${compact[3]}T${compact[4]}:${compact[5]}:00+09:00`
@@ -47,7 +41,6 @@ export function kst(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** DB에 저장할 요약 행 */
 export function toSnapshot(area: string, c: CityData) {
   const p = c.LIVE_PPLTN_STTS?.[0] ?? {};
   const w = c.WEATHER_STTS?.[0] ?? {};
@@ -108,5 +101,3 @@ export function toSnapshot(area: string, c: CityData) {
     fcst: fcst as { t: string; lvl: string; min: number | null; max: number | null }[] | null,
   };
 }
-
-export type Snapshot = ReturnType<typeof toSnapshot>;

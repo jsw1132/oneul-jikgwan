@@ -1,9 +1,6 @@
-// 가는 길: 지하철역, 열차 도착, 도로, 주차, 따릉이, 교통수단 추천
-
 import { num, type CityData } from "./seoul";
 
-/** 두 좌표 사이 거리(m) */
-export function distanceM(lat1: number, lng1: number, lat2: number, lng2: number) {
+function distanceM(lat1: number, lng1: number, lat2: number, lng2: number) {
   const R = 6371000;
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -13,7 +10,6 @@ export function distanceM(lat1: number, lng1: number, lat2: number, lng2: number
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 }
 
-/** 도보 시간(분): 분당 70m, 경기장 출입구까지 여유 포함 */
 export const walkMin = (m: number) => Math.max(1, Math.round(m / 70));
 
 export const LINE_COLOR: Record<string, string> = {
@@ -21,7 +17,7 @@ export const LINE_COLOR: Record<string, string> = {
   "6": "#CD7C2F", "7": "#747F00", "8": "#E6186C", "9": "#BDB092",
 };
 
-export type Arrival = { dir: string; route: string; terminal: string; sec: number | null; info: string };
+type Arrival = { dir: string; route: string; terminal: string; sec: number | null; info: string };
 export type Station = {
   name: string;
   line: string;
@@ -58,7 +54,6 @@ export function stations(c: CityData | null, lat: number, lng: number): Station[
     .sort((a, b) => a.dist - b.dist);
 }
 
-/** 역 주변 지하철 승하차 인원 (구역 전체, 최근 30분) */
 export function subwayFlow(c: CityData | null) {
   const s = c?.LIVE_SUB_PPLTN;
   const mid = (a: unknown, b: unknown) => {
@@ -124,14 +119,12 @@ export function roads(cs: (CityData | null)[], lat: number, lng: number, maxDist
   return out;
 }
 
-/** 도로 이름별로 묶어서 평균 속도와 가장 나쁜 상태 */
 export function roadSummary(rs: Road[]) {
   const by = new Map<string, Road[]>();
   for (const r of rs) by.set(r.name, [...(by.get(r.name) ?? []), r]);
   return [...by.entries()]
     .map(([name, list]) => {
       const spds = list.map((r) => r.spd).filter((x): x is number => x !== null);
-      // 구간들 중 가장 많은 상태 (같으면 더 나쁜 쪽)
       const counts = new Map<string, number>();
       for (const r of list) counts.set(r.idx, (counts.get(r.idx) ?? 0) + 1);
       const major = [...counts.entries()].sort(
@@ -228,7 +221,6 @@ export function bikes(cs: (CityData | null)[], lat: number, lng: number, maxDist
 
 export type ModeAdvice = { mode: "지하철" | "자가용" | "따릉이" | "버스"; emoji: string; score: number; reasons: string[] };
 
-/** 교통수단 추천 (점수가 높을수록 추천) */
 export function recommendModes(input: {
   roadIdx: string | null;
   roadSpd: number | null;
@@ -241,7 +233,6 @@ export function recommendModes(input: {
 }): ModeAdvice[] {
   const out: ModeAdvice[] = [];
 
-  // 지하철
   const st = input.stations[0];
   const subway: ModeAdvice = { mode: "지하철", emoji: "🚇", score: 70, reasons: [] };
   if (st) {
@@ -261,7 +252,6 @@ export function recommendModes(input: {
   }
   out.push(subway);
 
-  // 자가용
   const car: ModeAdvice = { mode: "자가용", emoji: "🚗", score: 55, reasons: [] };
   if (input.roadIdx) {
     car.reasons.push(`주변 도로 ${input.roadIdx}${input.roadSpd ? ` (평균 ${input.roadSpd}km/h)` : ""}`);
@@ -287,7 +277,6 @@ export function recommendModes(input: {
   }
   out.push(car);
 
-  // 따릉이
   const bikeTotal = input.bikes.reduce((a, b) => a + (b.bikes ?? 0), 0);
   const bike: ModeAdvice = { mode: "따릉이", emoji: "🚲", score: 40, reasons: [] };
   if (input.bikes.length) {

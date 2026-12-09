@@ -1,13 +1,11 @@
-// 퇴장 러시 실시간 판단 + "나갈까, 기다릴까?" 추천
-// 경기 일정(예상 종료 시각) + 서울 실시간 데이터(지하철·버스 승하차, 인구 변화, 열차 도착, 도로 속도)
-
 import type { GamePlan } from "./games";
 import { num, type CityData } from "./seoul";
 import type { Station } from "./transport";
+import { hm } from "./time";
 
-export type Phase = "경기 없음" | "경기 전" | "입장 중" | "경기 중" | "경기 막바지" | "퇴장 러시" | "경기 끝";
+type Phase = "경기 없음" | "경기 전" | "입장 중" | "경기 중" | "경기 막바지" | "퇴장 러시" | "경기 끝";
 
-export function phaseOf(p: GamePlan | null, now: number): Phase {
+function phaseOf(p: GamePlan | null, now: number): Phase {
   if (!p) return "경기 없음";
   const s = p.start.getTime();
   const e = p.end.getTime();
@@ -26,21 +24,16 @@ function mid(o: CityData | undefined, a: string, b: string) {
 }
 
 export type Surge = {
-  /** 최근 10분 탑승 인원 */
   board10: number | null;
-  /** 최근 30분 평균의 10분 환산 */
   boardAvg10: number | null;
-  /** 10분 탑승이 30분 평균보다 몇 배인지 */
   ratio: number | null;
 };
 
-/** 지하철·버스 "최근 10분 탑승"이 "최근 30분 평균"보다 얼마나 많은지 = 지금 막 몰리는 정도 */
 export function surge(c: CityData | null, kind: "SUB" | "BUS"): Surge {
   const o = kind === "SUB" ? c?.LIVE_SUB_PPLTN : c?.LIVE_BUS_PPLTN;
   const b10 = mid(o, `${kind}_10WTHN_GTON_PPLTN_MIN`, `${kind}_10WTHN_GTON_PPLTN_MAX`);
   const b30 = mid(o, `${kind}_30WTHN_GTON_PPLTN_MIN`, `${kind}_30WTHN_GTON_PPLTN_MAX`);
   const avg10 = b30 !== null ? Math.round(b30 / 3) : null;
-  // 30분 동안 탄 사람이 너무 적으면(10분당 20명 미만) 배수가 의미 없어서 표시하지 않는다
   const ratio = b10 !== null && avg10 && avg10 >= 20 ? Math.round((b10 / avg10) * 100) / 100 : null;
   return { board10: b10, boardAvg10: avg10, ratio };
 }
@@ -97,7 +90,7 @@ export function exitAdvice(input: {
       emoji: "🎉",
       waitMin: null,
       reasons: [
-        `예상 종료 ${plan.end.toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false })} — 퇴장 러시는 그 뒤 약 ${Math.round((plan.exitRush.to.getTime() - plan.end.getTime()) / 60000)}분`,
+        `예상 종료 ${hm(plan.end)} — 퇴장 러시는 그 뒤 약 ${Math.round((plan.exitRush.to.getTime() - plan.end.getTime()) / 60000)}분`,
         ...reasons,
       ],
       leaveAt: plan.exitRush.to,
@@ -134,7 +127,6 @@ export function exitAdvice(input: {
       leaveAt: new Date(now),
     };
   }
-  // 경기 끝 (러시 이후)
   return {
     phase,
     verdict: rushing ? "조금 기다리세요" : "지금 나가세요",

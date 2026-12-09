@@ -12,24 +12,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { hm } from "@/lib/time";
 
 export type CrowdPoint = {
-  ts: number; // epoch ms
+  ts: number;
   actual?: number | null;
   forecast?: number | null;
   usual?: number | null;
-  /** 경기 반영 예측 (서울시 AI 예측 + 예상 관중) */
   game?: number | null;
 };
-
-function hhmm(ts: number) {
-  return new Date(ts).toLocaleTimeString("ko-KR", {
-    timeZone: "Asia/Seoul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
 
 export default function CrowdChart({
   data,
@@ -51,7 +42,7 @@ export default function CrowdChart({
             type="number"
             scale="time"
             domain={["dataMin", "dataMax"]}
-            tickFormatter={hhmm}
+            tickFormatter={(v) => hm(Number(v))}
             tick={{ fontSize: 11 }}
           />
           <YAxis
@@ -62,7 +53,7 @@ export default function CrowdChart({
             width={44}
           />
           <Tooltip
-            labelFormatter={(v) => hhmm(Number(v))}
+            labelFormatter={(v) => hm(Number(v))}
             formatter={(v, name) => [
               `${Number(v).toLocaleString()}명`,
               String(name),

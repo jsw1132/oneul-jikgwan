@@ -1,30 +1,20 @@
-// 팀 색 · 줄임 이름
-// 로고·엠블럼은 상표라 쓰지 않고, 팀을 떠올리게 하는 대표 색(유니폼·응원 색, 근삿값)과 짧은 이름만 쓴다.
-
 export type Team = {
-  /** 화면에 보일 짧은 이름 (배지 안 글자) */
   short: string;
-  /** 대표 색 */
   color: string;
-  /** 보조 색 (줄무늬·테두리) */
   accent: string;
-  /** 배지 글자 색 */
   ink?: string;
 };
 
 const T: Record<string, Team> = {
-  // ⚾ KBO
   "LG 트윈스": { short: "LG", color: "#c30452", accent: "#111111" },
   "두산 베어스": { short: "두산", color: "#131230", accent: "#ed1c24" },
   "키움 히어로즈": { short: "키움", color: "#820024", accent: "#b59a5b" },
-  // ⚽ K리그 · AFC
   FC서울: { short: "서울", color: "#b8001f", accent: "#111111" },
   "서울 이랜드": { short: "E", color: "#13284c", accent: "#c8a24a" },
   "부산 아이파크": { short: "부산", color: "#d71920", accent: "#1d1d1b" },
   대구FC: { short: "대구", color: "#2a9fd6", accent: "#0d2240" },
   "멜버른 빅토리": { short: "MV", color: "#0b1f4b", accent: "#b9b9b9" },
   "대구·화성 승자": { short: "?", color: "#9aa5a0", accent: "#9aa5a0" },
-  // 🏀 KBL
   "서울 SK": { short: "SK", color: "#e1002a", accent: "#111111" },
   "서울 삼성": { short: "삼성", color: "#0047a0", accent: "#0b1f4b" },
   "부산 KCC": { short: "KCC", color: "#1b3a8a", accent: "#e0b100" },
@@ -35,7 +25,6 @@ const T: Record<string, Team> = {
   "울산 현대모비스": { short: "모비스", color: "#0a3a7a", accent: "#e30613" },
   "창원 LG": { short: "LG", color: "#8a1538", accent: "#f2a900" },
   "대구 한국가스공사": { short: "가스", color: "#0067b1", accent: "#e6007e" },
-  // 🏐 V-리그
   우리카드: { short: "우리", color: "#1d8bd6", accent: "#0b3d6b" },
   GS칼텍스: { short: "GS", color: "#f08200", accent: "#00787a" },
   IBK기업은행: { short: "IBK", color: "#0055a4", accent: "#e30613" },
@@ -52,7 +41,6 @@ const T: Record<string, Team> = {
   삼성화재: { short: "삼성", color: "#0047a0", accent: "#111111" },
 };
 
-/** 경기장 목록에 쓰인 긴 팀 이름 → 짧은 키 */
 const ALIAS: Record<string, string> = {
   "서울 SK 나이츠": "서울 SK",
   "서울 삼성 썬더스": "서울 삼성",
@@ -69,34 +57,6 @@ export function team(name: string): Team & { name: string } {
   if (t) return { ...t, name: key };
   return { ...FALLBACK, short: key.slice(0, 2), name: key };
 }
-
-/** 여러 팀 색을 이어 붙인 띠 (경기장 상단 장식) */
-export function stripe(names: string[]) {
-  const cs = names.flatMap((n) => {
-    const t = team(n);
-    return [t.color, t.accent];
-  });
-  const step = 100 / cs.length;
-  return `linear-gradient(90deg, ${cs.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(", ")})`;
-}
-
-/**
- * 응원석 배경: 홈팀 색을 대각선으로 이어 붙이고, 응원 수건 같은 굵은 사선 무늬를 얹는다
- * 팀이 하나면 대표 색에서 보조 색 쪽으로 살짝 넘어간다
- */
-export function cheerBg(names: string[]) {
-  const ts = names.map((n) => team(n));
-  const cols = ts.length >= 2 ? ts.map((t) => t.color) : [ts[0].color, `color-mix(in srgb, ${ts[0].color} 70%, ${ts[0].accent})`];
-  return [
-    "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 18px, transparent 18px 36px)",
-    `linear-gradient(120deg, ${cols.join(", ")})`,
-  ].join(", ");
-}
-
-/**
- * 팀 색 띠 (상단 배너): 홈팀 색 바탕에 보조 색 사선 한 줄
- * 두 팀이 같이 쓰는 경기장은 왼쪽 팀 색 → 사선 → 오른쪽 팀 색
- */
 export function bandBg(names: string[]) {
   const ts = names.map((n) => team(n));
   if (ts.length >= 2) {
@@ -106,7 +66,6 @@ export function bandBg(names: string[]) {
   return `linear-gradient(105deg, ${t.color} 0 70%, ${t.accent} 70% 72%, color-mix(in srgb, ${t.color} 70%, #000) 72%)`;
 }
 
-/** 내 팀 고르기 목록: 서울 홈 경기를 치르는 팀만 */
 export const TEAM_GROUPS: { sport: string; emoji: string; seoul: string[]; others: string[] }[] = [
   { sport: "야구", emoji: "⚾", seoul: ["LG 트윈스", "두산 베어스", "키움 히어로즈"], others: [] },
   { sport: "축구", emoji: "⚽", seoul: ["FC서울", "서울 이랜드"], others: [] },
@@ -114,17 +73,12 @@ export const TEAM_GROUPS: { sport: string; emoji: string; seoul: string[]; other
   { sport: "배구", emoji: "🏐", seoul: ["우리카드", "GS칼텍스"], others: [] },
 ];
 
-export const ALL_TEAMS = TEAM_GROUPS.flatMap((g) => [...g.seoul, ...g.others]);
+const ALL_TEAMS = TEAM_GROUPS.flatMap((g) => [...g.seoul, ...g.others]);
 
-/** 팀 이름이 목록에 있는지 (쿠키 값 검증) */
 export function isTeam(name: string | null | undefined): name is string {
   return !!name && ALL_TEAMS.includes(name);
 }
 
-/**
- * 서울 팀 공식 채널 (2026.12 직접 확인한 주소만)
- * 확인하지 못한 채널은 넣지 않고, 대신 네이버 검색 링크를 보여준다.
- */
 export const TEAM_LINKS: Record<string, { home?: string; instagram?: string; youtube?: string }> = {
   "LG 트윈스": {
     home: "https://www.lgtwins.com",

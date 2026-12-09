@@ -1,5 +1,3 @@
-// 메인 "오늘의 직관": 오늘(없으면 가장 가까운 경기일) 경기마다 경기 시간 직관 컨디션
-
 import Link from "next/link";
 import TeamBadge from "@/components/TeamBadge";
 import { BIG_LABEL, LEVEL_STYLE } from "@/components/GameBlocks";

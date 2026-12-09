@@ -1,5 +1,3 @@
-// 팀 배지: 구단 로고 대신 팀 대표 색으로 만든 방패 + 짧은 이름 (직접 그린 일반 도형)
-
 import { team } from "@/lib/teams";
 
 const SIZE = { xs: 22, sm: 28, md: 40, lg: 64, xl: 92 } as const;
@@ -34,7 +32,6 @@ export default function TeamBadge({ name, size = "md" }: { name: string; size?: 
   );
 }
 
-/** 홈 vs 원정 한 줄 */
 export function Matchup({ home, away, size = "md" }: { home: string; away: string; size?: "sm" | "md" | "lg" }) {
   const text = size === "lg" ? "text-2xl sm:text-3xl" : size === "sm" ? "text-base" : "text-lg sm:text-xl";
   const b = size === "lg" ? "md" : "sm";

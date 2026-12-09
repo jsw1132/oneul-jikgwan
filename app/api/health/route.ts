@@ -1,5 +1,3 @@
-// 상태 점검: 마지막 성공 수집이 40분 안이면 200, 아니면 503 (외부 감시 서비스용)
-
 import { getLastCollect } from "@/lib/data";
 
 export async function GET() {

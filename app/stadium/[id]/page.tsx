@@ -1,5 +1,3 @@
-// 경기장 상세: 컨디션 / 혼잡 / 언제 갈까 / 날씨 / 준비물
-
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -31,11 +29,11 @@ import {
   dday,
   GAMES,
   gameLabel,
-  hm,
   planGame,
   upcomingGames,
 } from "@/lib/games";
 import { exitAdvice, surge } from "@/lib/exit";
+import { hm } from "@/lib/time";
 import {
   bikeReturns,
   categoryEmoji,
@@ -117,7 +115,6 @@ async function Detail({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  // ?tab=game 처럼 서버가 알 수 있는 주소로 탭을 정하면, 첫 화면부터 그 탭이 보인다 (깜빡임 없음)
   const tabParam = (await searchParams).tab;
   const initialTab = typeof tabParam === "string" ? tabParam : undefined;
   await connection();
@@ -144,9 +141,7 @@ async function Detail({
       () => new Map<number, { avg: number; days: number }>(),
     ),
   ]);
-  // 가는 길: 열차 도착은 실시간 호출(1분 캐시), 나머지는 저장값 + 주변 구역
   const [live, ...nearbyFull] = await Promise.all([
-    // 서울 API가 늦으면(1.5초) 기다리지 않고 15분 전 저장값으로 화면을 먼저 보여준다
     Promise.race([getLiveCity(s.area), new Promise<null>((r) => setTimeout(() => r(null), 1500))]),
     ...s.nearbyAreas.map((a) => getLatestFull(a).catch(() => null)),
   ]);
@@ -180,7 +175,6 @@ async function Detail({
   const mapData = {
     center: [s.lat, s.lng] as [number, number],
     stadium: s.name,
-    // 같은 이름의 역(환승역)은 지도에서 하나로 묶는다
     stations: [...new Map(st.map((x) => [x.name, x])).values()].map((x) => ({
       name: x.name,
       line: st
@@ -209,7 +203,6 @@ async function Detail({
     roads: rs.map((r) => ({ name: r.name, idx: r.idx, path: r.path })),
   };
   const change = changeOverHour(history);
-  // 기준 시각 = 마지막 수집 시각
   const now = full ? new Date(full.collected_at).getTime() : 0;
   const nowMid =
     v.ppltnMin !== null && v.ppltnMax !== null
@@ -219,7 +212,6 @@ async function Detail({
   const ratio =
     usualNow && nowMid ? Math.round((nowMid / usualNow.avg) * 10) / 10 : null;
 
-  // 혼잡 곡선 데이터: 지난 24시간 실측 + 앞으로 12시간 예측 + 평소
   const fcst: { t: Date; mid: number; lvl: string }[] = Array.isArray(
     p?.FCST_PPLTN,
   )
@@ -245,13 +237,11 @@ async function Detail({
       ...pt,
       usual: usual.get(kstHour(new Date(pt.ts)))?.avg ?? null,
     }));
-  // 실측 마지막 점과 예측선을 이어준다
   const lastActual = [...points].reverse().find((x) => x.actual != null);
   if (lastActual) lastActual.forecast = lastActual.actual;
 
   const hh = (d: Date) => `${kstHour(d)}시`;
 
-  // 경기 일정 · 빅매치 지수
   const t0 = currentTime();
   const fav = await getFav();
   const plans = upcomingGames({ stadiumId: s.id, limit: 8, now: t0, fav });
@@ -268,11 +258,8 @@ async function Detail({
       p: upcomingGames({ stadiumId: x.id, limit: 1, now: t0, fav })[0],
     }))
     .filter((x) => x.p);
-  // 다음 경기 시각 예보로 계산한 직관 컨디션
   const gcNext = next ? gameCondition(next, s, p, w, airAvg) : null;
 
-  // 경기 반영 예측: 서울시 AI 예측은 경기 일정을 모르므로, 같은 구역 경기의 예상 관중을 시간대별로 더한다
-  // 입장 90분 전부터 서서히 늘고, 경기 중 최대, 종료 후 40분 동안 빠진다
   const areaGames = STADIUMS.filter((x) => x.area === s.area).flatMap((x) =>
     upcomingGames({ stadiumId: x.id, limit: 3, now: t0, fav }),
   );
@@ -306,7 +293,6 @@ async function Detail({
     }
     if (lastActual) lastActual.game = lastActual.actual;
   }
-  // 새벽(0~7시)은 추천 대상에서 뺀다. 경기가 있으면 경기 반영 값으로 고른다
   const awake = adjFcst.filter((f) => kstHour(f.t) >= 8);
   const quietest = awake.length
     ? awake.reduce((a, b) => (b.adj < a.adj ? b : a))
@@ -315,7 +301,6 @@ async function Detail({
     ? awake.reduce((a, b) => (b.adj > a.adj ? b : a))
     : null;
 
-  // 먹거리 · 상권 (경기장 구역 + 주변 구역)
   const cmMain = commerce(transportCity);
   const cmNearby = s.nearbyAreas
     .map((a, i) => ({ area: a, cm: commerce(nearbyCities[i]) }))
@@ -330,7 +315,6 @@ async function Detail({
           pl.start.getTime() - 6 * 3600_000 < t0 &&
           pl.exitRush.to.getTime() + 30 * 60_000 > t0,
       ) ?? null;
-  // 경기장 구역에 상권 데이터가 없으면(예: 잠실종합운동장) 주변 구역(먹자골목 등)을 기준으로 조언
   const cmBase = cmMain ?? cmNearby[0]?.cm ?? null;
   const foodTips = cmBase
     ? foodAdvice(cmBase, todayPlan?.start ?? null, t0)
@@ -339,7 +323,6 @@ async function Detail({
     .filter((x) => x.food && x.lvl === "한산한")
     .map((x) => x.name);
 
-  // 퇴장 러시 · 나갈까 기다릴까
   const advice = exitAdvice({
     plan: todayPlan,
     now: t0,
@@ -388,7 +371,6 @@ async function Detail({
 
   return (
     <div className="space-y-5">
-      {/* 상단: 팀 색 띠 + 흰 점수 영역 */}
       <section
         className="overflow-hidden rounded-2xl border border-line bg-white"
         aria-label="직관 컨디션"
@@ -460,7 +442,6 @@ async function Detail({
             label: "지금",
             content: (
               <>
-                {/* 혼잡 */}
                 <Section title="지금 붐비나요?">
                   {p ? (
                     <div className="grid gap-4 md:grid-cols-2">
@@ -596,7 +577,6 @@ async function Detail({
             label: "경기",
             content: (
               <>
-                {/* 경기 일정 · 빅매치 */}
                 <Section title="다음 경기">
                   {next ? (
                     <div className="space-y-4">
@@ -683,7 +663,6 @@ async function Detail({
                     </p>
                   ))}
                 </Section>
-                {/* 퇴장 러시 · 나갈까 기다릴까 */}
                 <Section title="집에 갈 때: 나갈까, 기다릴까?">
                   <div className="grid gap-4 md:grid-cols-2">
                     <div
@@ -828,7 +807,6 @@ async function Detail({
             label: "가는 길",
             content: (
               <>
-                {/* 가는 길 */}
                 <Section title="어떻게 갈까?">
                   <div className="grid gap-2 sm:grid-cols-3">
                     {modes.map((m, i) => (
@@ -1063,7 +1041,6 @@ async function Detail({
             label: "먹거리·꿀팁",
             content: (
               <>
-                {/* 먹거리 · 주변 상권 */}
                 <Section title="먹거리">
                   {cmMain || cmNearby.length ? (
                     <div className="space-y-4">
@@ -1146,7 +1123,6 @@ async function Detail({
                     </p>
                   )}
                 </Section>
-                {/* 꿀팁 */}
                 {tips.length > 0 && (
                   <Section title="직관 꿀팁">
                     <ul className="grid gap-3 sm:grid-cols-2">
@@ -1281,7 +1257,6 @@ async function Detail({
                     </p>
                   )}
                 </Section>
-                {/* 준비물 */}
                 <Section title="오늘 직관 준비물">
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {items.map((it) => (

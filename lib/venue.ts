@@ -1,6 +1,3 @@
-// 경기장 정보: 먹거리(업종별 결제), 주변 상권 혼잡, 직관 꿀팁, 따릉이 반납
-// 데이터: 서울 실시간 도시데이터 LIVE_CMRCL_STTS(실시간 상권, 카드 결제 기반), SBIKE_STTS
-
 import { num, type CityData } from "./seoul";
 import type { Bike } from "./transport";
 
@@ -11,10 +8,9 @@ export const CMRCL_STYLE: Record<string, string> = {
   바쁜: "bg-red-100 text-red-800",
   붐비는: "bg-red-100 text-red-800",
 };
-// 서울시 실시간 상권 단계: 한산한 < 보통 < 분주한 < 바쁜
 const LVL_RANK: Record<string, number> = { 한산한: 0, 보통: 1, 분주한: 2, 바쁜: 3, 붐비는: 3 };
 
-export type Category = {
+type Category = {
   big: string;
   name: string;
   lvl: string;
@@ -86,7 +82,6 @@ export function commerce(c: CityData | null): Commerce | null {
   };
 }
 
-/** 먹거리 조언: 업종별 결제 혼잡으로 지금 어디가 덜 붐비는지 */
 export function foodAdvice(cm: Commerce, gameStart: Date | null, now: number) {
   const food = cm.categories.filter((x) => x.food);
   const quiet = food.filter((x) => LVL_RANK[x.lvl] === 0).map((x) => x.name);
@@ -103,7 +98,6 @@ export function foodAdvice(cm: Commerce, gameStart: Date | null, now: number) {
   return tips;
 }
 
-/** 경기장별 꿀팁 (공개된 시설·교통 정보 기준) */
 export const STADIUM_TIPS: Record<string, { title: string; body: string }[]> = {
   "jamsil-baseball": [
     { title: "두 개의 역", body: "2호선·9호선 종합운동장역이 가장 가까워요. 경기 끝나고 종합운동장역이 붐비면 2호선 잠실새내역까지 걸어가는 것도 방법이에요." },
@@ -138,7 +132,6 @@ export const STADIUM_TIPS: Record<string, { title: string; body: string }[]> = {
 
 export type BikeReturn = Bike & { free: number | null; status: "여유" | "보통" | "가득" | "정보 없음" };
 
-/** 따릉이 반납: 거치대 빈 자리 (거치대 수 - 주차된 자전거) */
 export function bikeReturns(list: Bike[]): BikeReturn[] {
   return list
     .map((b) => {

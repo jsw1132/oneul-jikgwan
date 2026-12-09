@@ -1,7 +1,3 @@
-// 데이터 수집 공용 로직
-// - /api/collect (GitHub Actions 등 예약 호출)
-// - 방문 시 보조 수집: 마지막 수집이 오래됐으면 화면을 보낸 뒤 뒤에서 수집
-
 import { db, ensureSchema } from "./db";
 import { fetchCityData, toSnapshot } from "./seoul";
 import { COLLECT_AREAS } from "./stadiums";
@@ -51,7 +47,6 @@ export async function collectAll(source: string): Promise<CollectResult> {
   return { ok, failed, detail };
 }
 
-/** 마지막 수집이 minutes분보다 오래됐으면 수집한다 (동시에 여러 번 돌지 않게 잠금) */
 export async function collectIfStale(source: string, minutes = 14) {
   await ensureSchema();
   const sql = db();
@@ -59,7 +54,6 @@ export async function collectIfStale(source: string, minutes = 14) {
     SELECT extract(epoch FROM now() - max(ran_at))::float / 60 AS age FROM collect_log`;
   if (last?.age !== null && last?.age !== undefined && last.age < minutes) return null;
 
-  // 트랜잭션 잠금: 다른 요청이 이미 수집 중이면 건너뛴다
   return sql.begin(async (tx) => {
     const [lock] = await tx<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(42001) AS ok`;
     if (!lock?.ok) return null;

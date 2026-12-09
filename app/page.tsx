@@ -1,5 +1,3 @@
-// 메인: 오늘의 직관 — 오늘 경기별 "경기 시간 직관 컨디션" + 경기장 실시간 상태 + 다가오는 경기
-
 import Link from "next/link";
 import { Suspense } from "react";
 import { after, connection } from "next/server";
@@ -40,7 +38,6 @@ function kstNow() {
   });
 }
 
-/** 종목별로 묶은 경기장 순위 */
 function SportRanking({ views, now }: { views: StadiumView[]; now: number }) {
   return (
     <div className="grid gap-x-8 rounded-2xl border border-line bg-white px-4 py-2 md:grid-cols-2">
@@ -114,7 +111,6 @@ function SportRanking({ views, now }: { views: StadiumView[]; now: number }) {
 
 async function Overview() {
   await connection();
-  // 예약 수집이 밀렸으면 방문을 계기로 뒤에서 한 번 수집 (화면은 기다리지 않음)
   after(() => collectIfStale("visit").catch(() => null));
   let views: StadiumView[];
   let latest = new Map<string, AreaLatest>();
@@ -141,7 +137,6 @@ async function Overview() {
   const kday = (d: Date | number) =>
     new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
   const today = kday(now);
-  // 오늘 경기(진행 중 포함), 없으면 가장 가까운 경기일
   const firstDay = all.length
     ? all.some((p) => kday(p.start) === today)
       ? today
@@ -249,7 +244,6 @@ async function FavSlot() {
   return <FavPicker current={await getFav()} />;
 }
 
-/** 내 팀 맞춤 추천: 내 팀 경기 + 내 팀 순위 경쟁 팀 경기 (내 팀 가점이 붙은 경기만) */
 function FavSection({ fav, all, now }: { fav: string | null; all: ReturnType<typeof upcomingGames>; now: number }) {
   if (!fav) {
     return null;

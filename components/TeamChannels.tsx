@@ -1,5 +1,3 @@
-// 홈팀 공식 채널 링크 (확인한 주소만, 나머지는 검색 링크)
-
 import TeamBadge from "./TeamBadge";
 import { TEAM_LINKS, team, teamSearchUrl } from "@/lib/teams";
 

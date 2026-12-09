@@ -3,7 +3,6 @@ import { GAMES, bigMatchIndex, planGame } from "./games";
 import { STADIUMS } from "./stadiums";
 
 declare global {
-  // 개발 서버에서 핫리로드 때마다 연결이 늘어나지 않도록 재사용
   var __sql: ReturnType<typeof postgres> | undefined;
 }
 
@@ -15,7 +14,7 @@ function create() {
     ssl: local ? false : "require",
     max: 5,
     idle_timeout: 20,
-    onnotice: () => {}, // "이미 있음" 같은 안내 메시지는 무시
+    onnotice: () => {},
   });
 }
 
@@ -26,7 +25,6 @@ export function db() {
 
 let ready: Promise<void> | null = null;
 
-/** 테이블이 없으면 만든다 (처음 수집할 때 한 번 실행) */
 export function ensureSchema() {
   if (!ready) {
     const sql = db();
@@ -96,8 +94,7 @@ export function ensureSchema() {
   return ready;
 }
 
-/** 코드에 등록한 경기 일정을 DB games 테이블에 반영 (있으면 갱신) */
-export async function syncGames() {
+async function syncGames() {
   const sql = db();
   const rows = GAMES.map((gm) => {
     const p = planGame(gm);

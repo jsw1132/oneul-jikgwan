@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 
-// 휴대폰 홈 화면에 앱처럼 추가할 수 있게
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "오늘의 직관",
