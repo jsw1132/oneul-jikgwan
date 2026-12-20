@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-paper: #eef3ef;
+  --color-ink: #13241b;
+  --color-turf: #1e7b4c;
+  --color-seat: #2453d6;
+  --color-board: #0f1f17;
+  --color-led: #ffc21a;
+  --color-flag: #c8443a;
+  --color-line: #cfdbd3;
+  --color-mute: #5c6f64;
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-display: "Black Han Sans", "Pretendard Variable", Pretendard, sans-serif;
+}
+
+.font-display {
+  font-weight: 800;
+  font-synthesis: none;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.scoreboard {
+  background-color: var(--color-board);
+  background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  color: #e8efe9;
+}
+
+.led {
+  font-family: var(--font-display);
+  color: var(--color-led);
+  text-shadow:
+    0 0 6px rgb(255 194 26 / 0.55),
+    0 0 18px rgb(255 194 26 / 0.25);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.led-green {
+  color: #59f0a0;
+  text-shadow: 0 0 6px rgb(89 240 160 / 0.5), 0 0 16px rgb(89 240 160 / 0.2);
+}
+.led-red {
+  color: #ff7a6e;
+  text-shadow: 0 0 6px rgb(255 122 110 / 0.5), 0 0 16px rgb(255 122 110 / 0.2);
+}
+
+.cheer {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.cheer .bg-white,
+.cheer .bg-white *,
+.cheer [class*="bg-white/90"],
+.cheer [class*="bg-white/90"] * {
+  text-shadow: none;
+}
+
+.score-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.ticket-stub {
+  position: relative;
+  border-left: 2px dashed var(--color-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  padding: 0.75rem 0.9rem;
+}
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+}
+.ticket-stub::before {
+  top: -9px;
+  clip-path: inset(50% 0 0 0);
+}
+.ticket-stub::after {
+  bottom: -9px;
+  clip-path: inset(0 0 50% 0);
+}
+
+.on-white .ticket-stub::before,
+.on-white .ticket-stub::after {
+  background: #fff;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-seat);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
